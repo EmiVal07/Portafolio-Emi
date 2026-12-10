@@ -48,7 +48,7 @@ function isOnNetlify(): boolean {
 }
 
 function netlifyBackend(): KeyValueBackend {
-  const store = getStore({ name: 'portfolio', consistency: 'strong' });
+  const store = getStore({ name: 'portfolio' });
   return {
     async getJSON(key) {
       return (await store.get(key, { type: 'json' })) ?? null;
@@ -422,8 +422,18 @@ export async function buildPublicSnapshot() {
 type Middleware = (req: Request, res: Response, next: NextFunction) => unknown;
 
 export function registerDataStoreRoutes(app: Express, requireAdminAuth: Middleware): void {
+  // Express 4 does not catch rejected promises: answer 500 instead of crashing.
+  const wrap =
+    (handler: (req: Request, res: Response) => Promise<void>) =>
+    (req: Request, res: Response) => {
+      handler(req, res).catch((error) => {
+        console.error('data store error:', error);
+        if (!res.headersSent) res.status(500).json({ error: 'Error de la base de datos.' });
+      });
+    };
+
   // Shared copy for public visitors, cached on Netlify's CDN and purged on every write.
-  app.get('/api/public-snapshot', async (_req: Request, res: Response) => {
+  app.get('/api/public-snapshot', wrap(async (_req: Request, res: Response) => {
     try {
       const snapshot = await buildPublicSnapshot();
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
@@ -440,10 +450,10 @@ export function registerDataStoreRoutes(app: Express, requireAdminAuth: Middlewa
       res.setHeader('Cache-Control', 'no-store');
       res.status(503).json({ error: 'No se pudo cargar el portafolio.' });
     }
-  });
+  }));
 
   // Images, addressed by content hash: never change, cache forever.
-  app.get('/api/media/:hash', async (req: Request, res: Response) => {
+  app.get('/api/media/:hash', wrap(async (req: Request, res: Response) => {
     const hash = String(req.params.hash || '');
     if (!/^[a-f0-9]{16,64}$/.test(hash)) {
       res.status(400).end();
@@ -459,10 +469,10 @@ export function registerDataStoreRoutes(app: Express, requireAdminAuth: Middlewa
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('Content-Type', media.contentType);
     res.send(media.data);
-  });
+  }));
 
   // Read one document.
-  app.get('/api/db/doc/*', async (req: Request, res: Response) => {
+  app.get('/api/db/doc/*', wrap(async (req: Request, res: Response) => {
     const segments = parsePath(String((req.params as Record<string, string>)[0]), 'doc');
     if (!segments) {
       res.status(400).json({ error: 'Ruta inválida.' });
@@ -478,10 +488,10 @@ export function registerDataStoreRoutes(app: Express, requireAdminAuth: Middlewa
       return;
     }
     res.json({ exists: true, data });
-  });
+  }));
 
   // List a collection (visitors only see what is public).
-  app.get('/api/db/list/*', async (req: Request, res: Response) => {
+  app.get('/api/db/list/*', wrap(async (req: Request, res: Response) => {
     const segments = parsePath(String((req.params as Record<string, string>)[0]), 'collection');
     if (!segments) {
       res.status(400).json({ error: 'Ruta inválida.' });
@@ -497,10 +507,10 @@ export function registerDataStoreRoutes(app: Express, requireAdminAuth: Middlewa
       if (await isPubliclyReadable([...segments, d.id], d.data)) visible.push(d);
     }
     res.json({ docs: visible });
-  });
+  }));
 
   // Write documents (one batch). Admin: anything. Visitors: ratings/comments.
-  app.post('/api/db/commit', async (req: Request, res: Response) => {
+  app.post('/api/db/commit', wrap(async (req: Request, res: Response) => {
     const ops = parseOps(req.body?.ops);
     if (!ops) {
       res.status(400).json({ error: 'Operación inválida.' });
@@ -545,10 +555,10 @@ export function registerDataStoreRoutes(app: Express, requireAdminAuth: Middlewa
     }
     await purgePublicSnapshot();
     res.json({ ok: true, count: prepared.length });
-  });
+  }));
 
   // Admin: how many documents exist (used by the migration screen).
-  app.get('/api/db/stats', requireAdminAuth, async (_req: Request, res: Response) => {
+  app.get('/api/db/stats', requireAdminAuth, wrap(async (_req: Request, res: Response) => {
     const keys = await backend().listKeys('doc/');
     const counts: Record<string, number> = {};
     for (const key of keys) {
@@ -557,5 +567,5 @@ export function registerDataStoreRoutes(app: Express, requireAdminAuth: Middlewa
       counts[name] = (counts[name] || 0) + 1;
     }
     res.json({ counts });
-  });
+  }));
 }

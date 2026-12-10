@@ -174,7 +174,8 @@
   }
 }
 
-/* Home: animated border on the subject card that is being studied now ("Cursando"). */
+/* Subject card that is being studied now ("Cursando"), on Inicio and Materias.
+   It stays animated even with reduced motion: it is the main call to action. */
 @property --current-card-angle {
   syntax: '<angle>';
   initial-value: 0deg;
@@ -190,39 +191,81 @@
 @keyframes current-card-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(16 185 129 / 0), 0 8px 24px -12px rgb(16 185 129 / 0.35);
+    box-shadow:
+      0 0 0 0 rgb(16 185 129 / 0.55),
+      0 0 18px 2px rgb(16 185 129 / 0.35);
   }
   50% {
-    box-shadow: 0 0 0 4px rgb(16 185 129 / 0.12), 0 12px 32px -10px rgb(249 115 22 / 0.45);
+    box-shadow:
+      0 0 0 6px rgb(16 185 129 / 0),
+      0 0 34px 8px rgb(249 115 22 / 0.45);
+  }
+}
+
+@keyframes current-card-sweep {
+  0%,
+  55% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+@keyframes current-badge-ping {
+  0% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.8);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgb(16 185 129 / 0);
   }
 }
 
 .current-subject-card {
   --current-card-bg: #ffffff;
-  border: 2px solid transparent !important;
+  position: relative;
+  border: 3px solid transparent !important;
   background:
     linear-gradient(var(--current-card-bg), var(--current-card-bg)) padding-box,
     conic-gradient(
         from var(--current-card-angle),
-        #10b981,
-        #f97316,
-        #fbbf24,
-        #10b981 40%,
-        rgb(16 185 129 / 0.25) 60%,
-        #10b981
+        transparent 0deg,
+        transparent 150deg,
+        #10b981 220deg,
+        #fbbf24 290deg,
+        #f97316 330deg,
+        #ffffff 352deg,
+        transparent 360deg
       )
-      border-box;
+      border-box,
+    linear-gradient(rgb(16 185 129 / 0.55), rgb(16 185 129 / 0.55)) border-box;
   animation:
-    current-card-spin 4s linear infinite,
-    current-card-glow 2.8s ease-in-out infinite;
+    current-card-spin 3s linear infinite,
+    current-card-glow 2.2s ease-in-out infinite;
 }
 
 .dark .current-subject-card {
   --current-card-bg: #141418;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .current-subject-card {
-    animation: none;
-  }
+/* Light that crosses the card from time to time. */
+.current-subject-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent);
+  animation: current-card-sweep 4.5s ease-in-out infinite;
+}
+
+.current-subject-badge {
+  background-color: rgb(5 150 105 / 0.95) !important;
+  border-color: rgb(167 243 208) !important;
+  animation: current-badge-ping 1.6s ease-out infinite;
+}
+
+.current-subject-badge svg {
+  color: #ffffff !important;
 }

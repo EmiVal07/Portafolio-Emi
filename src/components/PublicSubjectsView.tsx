@@ -301,7 +301,9 @@ export const PublicSubjectsView: React.FC<PublicSubjectsViewProps> = ({
       <article
         key={subject.id}
         onClick={() => onSelectSubject(subject)}
-        className="group bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#27272F] hover:border-orange-500/60 rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-colors"
+        className={`group bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#27272F] hover:border-orange-500/60 rounded-2xl overflow-hidden flex flex-col cursor-pointer transition-colors ${
+          phase === 'cursando' ? 'current-subject-card' : ''
+        }`}
       >
         <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100 dark:bg-[#1B1B21]">
           <ResilientImage
@@ -312,7 +314,7 @@ export const PublicSubjectsView: React.FC<PublicSubjectsViewProps> = ({
           />
           <span
             title={badgeConfig.tooltip}
-            className={`absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-950/80 text-white backdrop-blur-sm border ${badgeConfig.borderClass} text-[11px] font-semibold tracking-tight shadow-sm`}
+            className={`absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-950/80 text-white backdrop-blur-sm border ${badgeConfig.borderClass} text-[11px] font-semibold tracking-tight shadow-sm ${phase === 'cursando' ? 'current-subject-badge' : ''}`}
           >
             <BadgeIcon className={`w-3.5 h-3.5 shrink-0 ${badgeConfig.iconClass}`} aria-hidden="true" />
             <span>{badgeConfig.label}</span>

@@ -579,7 +579,7 @@ export const PublicHomeView: React.FC<PublicHomeViewProps> = ({
                     />
                     <span
                       title={badgeConfig.tooltip}
-                      className={`absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-950/80 text-white backdrop-blur-sm border ${badgeConfig.borderClass} text-[11px] font-semibold tracking-tight shadow-sm`}
+                      className={`absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-950/80 text-white backdrop-blur-sm border ${badgeConfig.borderClass} text-[11px] font-semibold tracking-tight shadow-sm ${phase === 'cursando' ? 'current-subject-badge' : ''}`}
                     >
                       <BadgeIcon
                         className={`w-3.5 h-3.5 shrink-0 ${badgeConfig.iconClass}`}

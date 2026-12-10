@@ -80,7 +80,8 @@ export type AdminSection =
   | 'galeria'
   | 'comentarios'
   | 'hitos'
-  | 'ia';
+  | 'ia'
+  | 'base_datos';
 
 // Synchronized verbatim with firebase-blueprint.json & firestore.rules
 export const FIELD_LIMITS = {

@@ -7,6 +7,7 @@ import {
   CalendarClock,
   Check,
   CloudUpload,
+  Database,
   Download,
   ExternalLink,
   FileDown,
@@ -166,6 +167,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({ onGoPublic }) =>
         items: [
           { id: 'ia', label: 'Inteligencia Artificial', icon: Bot },
           { id: 'pagina_publica', label: 'Perfil y Página Pública', icon: Globe },
+          { id: 'base_datos', label: 'Base de datos y respaldos', icon: Database },
         ],
       },
     ],
@@ -462,8 +464,6 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({ onGoPublic }) =>
         )}
 
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10">
-          <DatabaseMigrationPanel className="mb-6" />
-
           {/* One-Click Profile Sync from Emiliano's Official PDF */}
           {hasCloudSite && hasPendingPdfProfileSync && (
             <div className="mb-8 p-5 rounded-2xl bg-white dark:bg-[#141418] border border-orange-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -884,6 +884,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({ onGoPublic }) =>
           )}
 
           {section === 'ia' && <AdminAiSettingsManager />}
+
+          {section === 'base_datos' && <DatabaseMigrationPanel />}
         </main>
       </div>
 

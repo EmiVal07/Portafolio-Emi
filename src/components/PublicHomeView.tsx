@@ -566,7 +566,9 @@ export const PublicHomeView: React.FC<PublicHomeViewProps> = ({
                 <article
                   key={subject.id}
                   onClick={() => onSelectSubject(subject)}
-                  className="group bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#27272F] hover:border-orange-500/60 rounded-2xl overflow-hidden flex flex-col transition-colors cursor-pointer"
+                  className={`group bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#27272F] hover:border-orange-500/60 rounded-2xl overflow-hidden flex flex-col transition-colors cursor-pointer ${
+                    phase === 'cursando' ? 'current-subject-card' : ''
+                  }`}
                 >
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-100 dark:bg-[#1B1B21]">
                     <ResilientImage

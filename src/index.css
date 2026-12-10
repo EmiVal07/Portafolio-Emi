@@ -173,3 +173,56 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Home: animated border on the subject card that is being studied now ("Cursando"). */
+@property --current-card-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes current-card-spin {
+  to {
+    --current-card-angle: 360deg;
+  }
+}
+
+@keyframes current-card-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0), 0 8px 24px -12px rgb(16 185 129 / 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgb(16 185 129 / 0.12), 0 12px 32px -10px rgb(249 115 22 / 0.45);
+  }
+}
+
+.current-subject-card {
+  --current-card-bg: #ffffff;
+  border: 2px solid transparent !important;
+  background:
+    linear-gradient(var(--current-card-bg), var(--current-card-bg)) padding-box,
+    conic-gradient(
+        from var(--current-card-angle),
+        #10b981,
+        #f97316,
+        #fbbf24,
+        #10b981 40%,
+        rgb(16 185 129 / 0.25) 60%,
+        #10b981
+      )
+      border-box;
+  animation:
+    current-card-spin 4s linear infinite,
+    current-card-glow 2.8s ease-in-out infinite;
+}
+
+.dark .current-subject-card {
+  --current-card-bg: #141418;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .current-subject-card {
+    animation: none;
+  }
+}

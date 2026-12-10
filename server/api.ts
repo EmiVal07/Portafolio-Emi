@@ -984,8 +984,19 @@ async function selectBestRealisticCatalogPhoto(params: {
   return candidates[hash % candidates.length];
 }
 
-/** Time limit for the document analysis call, below the 30 s Netlify Function limit. */
-const DOCUMENT_ANALYSIS_TIMEOUT_MS = 24_000;
+/**
+ * Document analysis must answer before Netlify stops the function at 30 s.
+ * The main model gets a short attempt; if it is busy (503 "high demand"),
+ * rate-limited or slow, a second model gets the rest of the time.
+ */
+const DOCUMENT_ANALYSIS_BUDGET_MS = 25_000;
+const DOCUMENT_ANALYSIS_PRIMARY_MS = 11_000;
+const FALLBACK_GEMINI_MODEL = 'gemini-3.8-flash';
+
+function isRetryableGeminiError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error || '');
+  return isTimeoutError(error) || /503|UNAVAILABLE|high demand|overloaded|429|RESOURCE_EXHAUSTED/i.test(msg);
+}
 
 function isTimeoutError(error: unknown): boolean {
   const name = error instanceof Error ? error.name : '';
@@ -999,6 +1010,12 @@ function formatGeminiError(error: unknown): { status: number; message: string } 
     return {
       status: 403,
       message: 'Verifica tu clave GEMINI_API_KEY en las variables de entorno de Netlify para usar las funciones de IA.',
+    };
+  }
+  if (msg.includes('UNAVAILABLE') || msg.includes('503') || /high demand|overloaded/i.test(msg)) {
+    return {
+      status: 503,
+      message: 'Gemini está con mucha demanda en este momento. Probá de nuevo en unos minutos.',
     };
   }
   if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
@@ -1133,35 +1150,49 @@ export function createApiApp(): express.Express {
         contents = `${instructionPrompt}\n\nExtracto textual del documento .doc:\n"""\n${readable}\n"""`;
       }
 
-      const response = await ai.models.generateContent({
-        model: FREE_GEMINI_MODEL,
-        contents,
-        config: {
-          // Netlify stops the function at 30 s: answer before that with a clear message.
-          httpOptions: { timeout: DOCUMENT_ANALYSIS_TIMEOUT_MS },
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              summary: {
-                type: Type.STRING,
-                description: 'Resumen breve en 1 o 2 oraciones claras.',
-              },
-              processDescription: {
-                type: Type.STRING,
-                description: 'Descripción del contenido y proceso realizado del trabajo práctico.',
-              },
-              visualConcept: {
-                type: Type.STRING,
-                description:
-                  'Escena fotográfica realista con personas o contexto real acorde al trabajo, sin texto ni ilustraciones.',
-              },
+      const analysisConfig = {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            summary: {
+              type: Type.STRING,
+              description: 'Resumen breve en 1 o 2 oraciones claras.',
             },
-            required: ['summary', 'processDescription', 'visualConcept'],
+            processDescription: {
+              type: Type.STRING,
+              description: 'Descripción del contenido y proceso realizado del trabajo práctico.',
+            },
+            visualConcept: {
+              type: Type.STRING,
+              description:
+                'Escena fotográfica realista con personas o contexto real acorde al trabajo, sin texto ni ilustraciones.',
+            },
           },
+          required: ['summary', 'processDescription', 'visualConcept'],
         },
-      });
+      };
+      const startedAt = Date.now();
+      let response;
+      try {
+        response = await ai.models.generateContent({
+          model: FREE_GEMINI_MODEL,
+          contents,
+          config: {
+            ...analysisConfig,
+            httpOptions: { timeout: DOCUMENT_ANALYSIS_PRIMARY_MS },
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        });
+      } catch (primaryError) {
+        if (!isRetryableGeminiError(primaryError)) throw primaryError;
+        const remainingMs = Math.max(8_000, DOCUMENT_ANALYSIS_BUDGET_MS - (Date.now() - startedAt));
+        response = await ai.models.generateContent({
+          model: FALLBACK_GEMINI_MODEL,
+          contents,
+          config: { ...analysisConfig, httpOptions: { timeout: remainingMs } },
+        });
+      }
 
       const rawJson = (response.text || '{}').trim();
       const parsed = JSON.parse(rawJson) as {

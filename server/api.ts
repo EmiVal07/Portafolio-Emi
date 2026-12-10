@@ -299,7 +299,7 @@ function createGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error(
-      'No se encontró la clave GEMINI_API_KEY configurada en el servidor. Verifícala en Settings > Secrets.'
+      'No se encontró la clave GEMINI_API_KEY configurada en el servidor. Verifícala en las variables de entorno de Netlify.'
     );
   }
   return new GoogleGenAI({
@@ -395,8 +395,8 @@ const CLOUDFLARE_SETUP_STEPS: string[] = [
   'En el menú lateral, abrí AI > Workers AI y hacé clic en "Use REST API".',
   'Copiá tu Account ID (código hexadecimal de 32 caracteres visible en esa pantalla o en la URL del panel).',
   'Hacé clic en "Create a Workers AI API Token" (o creá un token con permiso Account > Workers AI > Read y Edit) y copiá el token.',
-  'En AI Studio abrí Settings > Secrets y agregá exactamente CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN (sin comillas ni el prefijo "Bearer ").',
-  'Guardá los Secrets y recargá la app para volver a probar la conexión.',
+  'En Netlify abrí Project configuration > Environment variables y agregá exactamente CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN (sin comillas ni el prefijo "Bearer ").',
+  'Guardá las variables, hacé Deploys > Trigger deploy y volvé a probar la conexión.',
 ];
 
 function cleanSecretValue(raw: string | undefined): string {
@@ -437,7 +437,7 @@ function inspectCloudflareCredentials(): {
       credentials: null,
       diagnostic: {
         stage: 'missing_secrets',
-        message: `Falta configurar ${missingNames.join(' y ')} en Settings > Secrets del proyecto.`,
+        message: `Falta configurar ${missingNames.join(' y ')} en las variables de entorno de Netlify.`,
         steps: CLOUDFLARE_SETUP_STEPS,
       },
     };
@@ -453,7 +453,7 @@ function inspectCloudflareCredentials(): {
         steps: [
           'En dash.cloudflare.com abrí AI > Workers AI > Use REST API.',
           'Copiá únicamente el código de 32 caracteres de "Account ID" (sin espacios ni barras).',
-          'Actualizá el valor de CLOUDFLARE_ACCOUNT_ID en Settings > Secrets y volvé a probar.',
+          'Actualizá el valor de CLOUDFLARE_ACCOUNT_ID en las variables de entorno de Netlify y volvé a probar.',
         ],
       },
     };
@@ -784,7 +784,7 @@ async function generatePhotoViaCloudflareFlux(
           steps: [
             'En dash.cloudflare.com abrí AI > Workers AI > Use REST API.',
             'Hacé clic en "Create a Workers AI API Token" para generar un token con permisos Account > Workers AI > Read y Edit (no uses un token de AI Gateway ni uno de solo lectura sin ejecución).',
-            'Actualizá CLOUDFLARE_API_TOKEN en Settings > Secrets (solo el token, sin "Bearer ") y verificá que CLOUDFLARE_ACCOUNT_ID corresponda a la misma cuenta.',
+            'Actualizá CLOUDFLARE_API_TOKEN en las variables de entorno de Netlify (solo el token, sin "Bearer ") y verificá que CLOUDFLARE_ACCOUNT_ID corresponda a la misma cuenta.',
           ],
         });
       }
@@ -800,7 +800,7 @@ async function generatePhotoViaCloudflareFlux(
           steps: [
             'Verificá que CLOUDFLARE_ACCOUNT_ID sea el Account ID de tu cuenta (no un Zone ID de dominio).',
             'Confirmá en dash.cloudflare.com > AI > Workers AI que Workers AI esté habilitado en esa cuenta.',
-            'Actualizá CLOUDFLARE_ACCOUNT_ID en Settings > Secrets y volvé a probar.',
+            'Actualizá CLOUDFLARE_ACCOUNT_ID en las variables de entorno de Netlify y volvé a probar.',
           ],
         });
       }
@@ -989,7 +989,7 @@ function formatGeminiError(error: unknown): { status: number; message: string } 
   if (msg.includes('API_KEY_INVALID') || msg.includes('PERMISSION_DENIED') || msg.includes('403')) {
     return {
       status: 403,
-      message: 'Verifica tu clave GEMINI_API_KEY en Settings > Secrets para usar las funciones de IA.',
+      message: 'Verifica tu clave GEMINI_API_KEY en las variables de entorno de Netlify para usar las funciones de IA.',
     };
   }
   if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
@@ -2044,11 +2044,11 @@ export function createApiApp(): express.Express {
         mode: testMode,
         diagnostic: {
           stage: 'missing_secret',
-          message: 'Falta configurar GEMINI_API_KEY en Settings > Secrets del proyecto.',
+          message: 'Falta configurar GEMINI_API_KEY en las variables de entorno de Netlify.',
           steps: [
             'Abrí Google AI Studio > Get API key para crear o copiar tu clave gratuita de Gemini.',
-            'En Settings > Secrets del proyecto agregá exactamente GEMINI_API_KEY.',
-            'Guardá los Secrets y volvé a presionar "Probar Gemini".',
+            'En Netlify > Project configuration > Environment variables agregá exactamente GEMINI_API_KEY.',
+            'Guardá, hacé Deploys > Trigger deploy y volvé a presionar "Probar Gemini".',
           ],
         },
       });
@@ -2116,7 +2116,7 @@ export function createApiApp(): express.Express {
                 'La cuota gratuita de Gemini se restablece automáticamente.',
               ]
             : [
-                'Verificá que GEMINI_API_KEY en Settings > Secrets no tenga espacios ni comillas.',
+                'Verificá que GEMINI_API_KEY en las variables de entorno de Netlify no tenga espacios ni comillas.',
                 'Comprobá en Google AI Studio que la clave esté activa y sin restricciones de proyecto.',
               ],
         },
@@ -2340,11 +2340,11 @@ export function createApiApp(): express.Express {
       res.status(503).json({
         error:
           credDiagnostic?.message ||
-          'Falta configurar CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN en Settings > Secrets.',
+          'Falta configurar CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN en las variables de entorno de Netlify.',
         diagnostic: credDiagnostic || {
           stage: 'missing_secrets',
           message:
-            'Falta configurar CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN en Settings > Secrets.',
+            'Falta configurar CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN en las variables de entorno de Netlify.',
           steps: CLOUDFLARE_SETUP_STEPS,
         },
         fallbackImageUrl: fallbackPhoto.url,

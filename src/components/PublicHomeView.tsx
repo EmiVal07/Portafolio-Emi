@@ -26,6 +26,7 @@ import {
 } from '../lib/portfolioShowcase';
 import { InlineStarRating } from './InlineStarRating';
 import { ResilientImage } from './ResilientImage';
+import { FeedbackNudge } from './FeedbackNudge';
 import {
   computeScheduleCourseOverview,
   SubjectCoursePhase,
@@ -221,6 +222,9 @@ export const PublicHomeView: React.FC<PublicHomeViewProps> = ({
       <section className="grid grid-cols-12 gap-2.5 sm:gap-5 lg:gap-8 items-start sm:items-stretch">
         <div className="col-span-7 flex flex-col justify-between bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#27272F] rounded-xl sm:rounded-2xl p-3 sm:p-6 lg:p-10 min-w-0">
           <div className="min-w-0">
+            <p className="font-display text-[13px] sm:text-lg lg:text-xl font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5 sm:mb-3 leading-snug">
+              Bienvenidos a mi portafolio
+            </p>
             <p className="text-[10px] sm:text-xs font-semibold tracking-wide text-orange-600 dark:text-orange-400 mb-1.5 sm:mb-3 leading-snug">
               {site.heroTagline || `${site.courseName} · ${site.academicTerm}`}
             </p>
@@ -1087,6 +1091,15 @@ export const PublicHomeView: React.FC<PublicHomeViewProps> = ({
           </div>
         </div>
       )}
+
+      <FeedbackNudge
+        storageKey="nudge-home"
+        delay={8000}
+        title="¡Gracias por visitar mi portafolio!"
+        message="Entrá a mis trabajos y no olvides calificarlos y dejar un comentario."
+        actionLabel="Ver trabajos"
+        onAction={() => onSelectTab('materias')}
+      />
     </div>
   );
 };

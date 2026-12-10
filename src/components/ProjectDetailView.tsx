@@ -29,6 +29,7 @@ import { downloadImageAsset, formatBytes } from '../lib/fileUtils';
 import { parseEmbeddableVideoUrl } from '../lib/videoUtils';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
 import { ResilientImage } from './ResilientImage';
+import { FeedbackNudge } from './FeedbackNudge';
 
 interface ProjectDetailViewProps {
   project: PedagogicalProject;
@@ -181,6 +182,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   const [hoverStar, setHoverStar] = useState<number>(0);
   const [isRating, setIsRating] = useState(false);
   const ratingSummary = getProjectRatingSummary(project.id);
+  const commentsSectionRef = useRef<HTMLElement>(null);
 
   // Lightbox for sidebar images & reflection images
   const [lightboxImage, setLightboxImage] = useState<SidebarImageItem | null>(null);
@@ -1030,7 +1032,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
           </div>
 
           {/* Comments + star rating (name, last name and role are required to comment) */}
-          <section className="bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#27272F] rounded-2xl p-5 sm:p-7 space-y-6">
+          <section ref={commentsSectionRef} className="bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#27272F] rounded-2xl p-5 sm:p-7 space-y-6">
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-zinc-200 dark:border-[#27272F]">
               <div className="flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-orange-500 shrink-0" />
@@ -1480,6 +1482,15 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
           </div>
         </div>
       )}
+
+      <FeedbackNudge
+        storageKey={`nudge-work-${project.id}`}
+        enabled={ratingSummary.userStars === null}
+        title="¿Qué te pareció este trabajo?"
+        message="No olvides calificar mi trabajo y dejar un comentario."
+        actionLabel="Calificar y comentar"
+        onAction={() => commentsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+      />
     </article>
   );
 };

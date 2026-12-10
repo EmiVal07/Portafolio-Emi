@@ -16,6 +16,7 @@ import { LoadingSplash } from './components/LoadingSplash';
 import { AdminAuthGate } from './components/admin/AdminAuthGate';
 import { AdminWorkspace } from './components/admin/AdminWorkspace';
 import { PedagogicalProject, PublicTab, Subject } from './types/portfolio';
+import { trackVisit } from './lib/visits';
 
 function isAdminRoute(pathname: string, hash: string): boolean {
   const cleanPath = pathname.replace(/\/+$/, '');
@@ -175,6 +176,12 @@ const PortfolioRouter: React.FC = () => {
       if (unmountTimer !== undefined) window.clearTimeout(unmountTimer);
     };
   }, [publicReady, inAdmin, mountTimestamp]);
+
+  // Count one visit per tab session on the public site (not the admin's own visits).
+  useEffect(() => {
+    if (!authReady || inAdmin || isAdmin) return;
+    void trackVisit();
+  }, [authReady, inAdmin, isAdmin]);
 
   useEffect(() => {
     const syncRoute = () => {

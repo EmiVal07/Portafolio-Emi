@@ -569,4 +569,55 @@ export function registerDataStoreRoutes(app: Express, requireAdminAuth: Middlewa
     }
     res.json({ counts });
   }));
+
+  // Visit counter. One counter per day (Argentina time) under "stats/visits/<date>",
+  // outside "doc/" so the database API never exposes or overwrites it.
+  // The browser sends one visit per tab session; newVisitor is true the first
+  // time that browser visits on that day, so "visitors" counts distinct browsers.
+  app.post('/api/visit', wrap(async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (await isAdminRequest(req)) {
+      res.json({ ok: true, counted: false });
+      return;
+    }
+    const day = visitDayKey(Date.now());
+    const key = `stats/visits/${day}`;
+    const kv = backend();
+    const current = ((await kv.getJSON(key)) as { visits?: number; visitors?: number } | null) || {};
+    await kv.setJSON(key, {
+      day,
+      visits: (Number(current.visits) || 0) + 1,
+      visitors: (Number(current.visitors) || 0) + (req.body?.newVisitor === true ? 1 : 0),
+    });
+    res.json({ ok: true, counted: true });
+  }));
+
+  app.get('/api/visits', requireAdminAuth, wrap(async (_req: Request, res: Response) => {
+    const kv = backend();
+    const keys = await kv.listKeys('stats/visits/');
+    const days = (
+      await Promise.all(
+        keys.map(async (key) => {
+          const data = (await kv.getJSON(key)) as { visits?: number; visitors?: number } | null;
+          const day = key.slice('stats/visits/'.length);
+          if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+          return { day, visits: Number(data.visits) || 0, visitors: Number(data.visitors) || 0 };
+        })
+      )
+    )
+      .filter((d): d is { day: string; visits: number; visitors: number } => d !== null)
+      .sort((a, b) => a.day.localeCompare(b.day));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ today: visitDayKey(Date.now()), days });
+  }));
+}
+
+/** Calendar day (YYYY-MM-DD) in Argentina time for a timestamp. */
+export function visitDayKey(ms: number): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(ms));
 }

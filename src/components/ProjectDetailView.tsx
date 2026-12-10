@@ -28,6 +28,8 @@ import { formatLongDate, formatShortDate } from '../lib/dateUtils';
 import { downloadImageAsset, formatBytes } from '../lib/fileUtils';
 import { parseEmbeddableVideoUrl } from '../lib/videoUtils';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
+import { WordDocumentViewer } from './WordDocumentViewer';
+import { ZoomableImage } from './ZoomableImage';
 import { ResilientImage } from './ResilientImage';
 import { FeedbackNudge } from './FeedbackNudge';
 
@@ -163,7 +165,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
   );
 
   const pdfFiles = useMemo(
-    () => projectFiles.filter((a) => a.fileKind === 'pdf'),
+    () => projectFiles.filter((a) => a.fileKind === 'pdf' || a.fileKind === 'word'),
     [projectFiles]
   );
 
@@ -240,7 +242,7 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
           setPdfError(
             error instanceof Error
               ? error.message
-              : 'No se pudo cargar el documento PDF en el visor.'
+              : 'No se pudo cargar el documento en el visor.'
           );
         }
       } finally {
@@ -677,25 +679,37 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
                 </div>
               )}
 
-              <PdfCanvasViewer
-                pdfBlob={activePdfBlob}
-                fileName={activePdfAttachment?.fileName || 'Documento PDF'}
-                fileMeta={
-                  activePdfAttachment ? formatBytes(activePdfAttachment.sizeBytes) : undefined
-                }
-                isLoadingSource={isLoadingPdf}
-                sourceError={pdfError}
-                defaultExpanded
-                hideExpandToggle
-                onDownload={
-                  activePdfAttachment
-                    ? () => void handleDownload(activePdfAttachment)
-                    : undefined
-                }
-                isDownloading={
-                  Boolean(activePdfAttachment && downloadingId === activePdfAttachment.id)
-                }
-              />
+              {activePdfAttachment?.fileKind === 'word' ? (
+                <WordDocumentViewer
+                  docBlob={activePdfBlob}
+                  fileName={activePdfAttachment.fileName}
+                  fileMeta={formatBytes(activePdfAttachment.sizeBytes)}
+                  isLoadingSource={isLoadingPdf}
+                  sourceError={pdfError}
+                  onDownload={() => void handleDownload(activePdfAttachment)}
+                  isDownloading={downloadingId === activePdfAttachment.id}
+                />
+              ) : (
+                <PdfCanvasViewer
+                  pdfBlob={activePdfBlob}
+                  fileName={activePdfAttachment?.fileName || 'Documento PDF'}
+                  fileMeta={
+                    activePdfAttachment ? formatBytes(activePdfAttachment.sizeBytes) : undefined
+                  }
+                  isLoadingSource={isLoadingPdf}
+                  sourceError={pdfError}
+                  defaultExpanded
+                  hideExpandToggle
+                  onDownload={
+                    activePdfAttachment
+                      ? () => void handleDownload(activePdfAttachment)
+                      : undefined
+                  }
+                  isDownloading={
+                    Boolean(activePdfAttachment && downloadingId === activePdfAttachment.id)
+                  }
+                />
+              )}
             </section>
           ) : !parsedVideo.valid || projectFiles.length > 0 ? (
             <div className="bg-white dark:bg-[#141418] border border-dashed border-zinc-300 dark:border-[#2E2E38] rounded-2xl p-6 text-center space-y-1.5">
@@ -1467,11 +1481,11 @@ export const ProjectDetailView: React.FC<ProjectDetailViewProps> = ({
               </div>
             </div>
             <div className="bg-black flex items-center justify-center max-h-[72vh]">
-              <ResilientImage
+              <ZoomableImage
                 src={lightboxImage.imageDataUrl}
                 alt={lightboxImage.title}
                 fallbackTitle={lightboxImage.title}
-                className="max-h-[72vh] w-auto object-contain"
+                className="block max-h-[72vh] w-auto object-contain"
               />
             </div>
             {lightboxImage.caption && (

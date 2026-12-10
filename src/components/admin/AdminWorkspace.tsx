@@ -48,6 +48,7 @@ import {
   sortMilestonesByUrgency,
 } from '../../lib/dateUtils';
 import { DatabaseMigrationPanel } from './DatabaseMigrationPanel';
+import { VisitsSummaryCard } from './VisitsSummaryCard';
 
 interface AdminWorkspaceProps {
   onGoPublic: () => void;
@@ -572,6 +573,8 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({ onGoPublic }) =>
                   </p>
                 </button>
               </div>
+
+              <VisitsSummaryCard />
 
               {/* Portable Offline Backup & Cloud Sync Panel */}
               <section className="bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#27272F] rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">

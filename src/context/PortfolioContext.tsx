@@ -265,6 +265,14 @@ function sanitizeTags(tags: string[], maxCount: number, maxLen: number): string[
   return out;
 }
 
+/** Reads a stored timestamp ({ toMillis }) as milliseconds, or undefined. */
+function timestampToMs(value: unknown): number | undefined {
+  const ts = value as { toMillis?: () => number } | undefined;
+  if (!ts || typeof ts.toMillis !== 'function') return undefined;
+  const ms = ts.toMillis();
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
 function sanitizeOptionalId(id: string): string {
   return id && FIELD_LIMITS.idPattern.test(id) ? id : '';
 }
@@ -916,6 +924,8 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             projectId: String(data.projectId || ''),
             voterId: String(data.voterId || ''),
             stars: Number(data.stars || 0),
+            createdAtMs: timestampToMs(data.createdAt),
+            updatedAtMs: timestampToMs(data.updatedAt),
           }),
           'ratings'
         ),
@@ -2236,7 +2246,15 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             updatedAt: serverTimestamp(),
           });
         }
-        const savedRating: ProjectRating = { id: ratingId, projectId, voterId, stars };
+        const nowMs = Date.now();
+        const savedRating: ProjectRating = {
+          id: ratingId,
+          projectId,
+          voterId,
+          stars,
+          createdAtMs: existing?.createdAtMs ?? nowMs,
+          updatedAtMs: nowMs,
+        };
         setCloudRatings((prev) => [...prev.filter((r) => r.id !== ratingId), savedRating]);
         notifyMutationCommitted();
         pushToast({

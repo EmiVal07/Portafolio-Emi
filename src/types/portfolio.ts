@@ -325,6 +325,10 @@ export interface ProjectRating {
   projectId: string;
   voterId: string;
   stars: number;
+  /** When the vote was first cast (ms). Missing on votes saved before this field existed. */
+  createdAtMs?: number;
+  /** When the vote was last changed (ms). */
+  updatedAtMs?: number;
 }
 
 export interface ProjectRatingSummary {

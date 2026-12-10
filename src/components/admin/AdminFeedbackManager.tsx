@@ -38,16 +38,20 @@ const normalizeSearchText = (value: string): string =>
     .toLowerCase();
 
 function formatCommentTimestamp(ms?: number): string {
-  if (!ms || !Number.isFinite(ms)) return 'Fecha registrada';
+  if (!ms || !Number.isFinite(ms)) return 'Sin fecha registrada';
   const parsed = new Date(ms);
-  if (Number.isNaN(parsed.getTime())) return 'Fecha registrada';
-  return parsed.toLocaleDateString('es-AR', {
+  if (Number.isNaN(parsed.getTime())) return 'Sin fecha registrada';
+  const date = parsed.toLocaleDateString('es-AR', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
+  });
+  const time = parsed.toLocaleTimeString('es-AR', {
     hour: '2-digit',
     minute: '2-digit',
+    hour12: false,
   });
+  return `${date} · ${time} hs`;
 }
 
 interface RatedItemSummary {
@@ -371,20 +375,35 @@ export const AdminFeedbackManager: React.FC<AdminFeedbackManagerProps> = ({
               )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {group.ratings.map((vote, index) => (
+              {[...group.ratings]
+                .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))
+                .map((vote) => {
+                const changedLater =
+                  vote.createdAtMs !== undefined &&
+                  vote.updatedAtMs !== undefined &&
+                  vote.updatedAtMs - vote.createdAtMs > 60_000;
+                return (
                 <div
                   key={vote.id}
                   className="px-3 py-2 rounded-lg bg-zinc-50 dark:bg-[#1B1B21] border border-zinc-200 dark:border-[#27272F] flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-semibold text-amber-500 tabular-nums">
+                    <span className="font-semibold text-amber-500 tabular-nums shrink-0">
                       {'★'.repeat(vote.stars)}
                       <span className="text-zinc-300 dark:text-zinc-700">
                         {'★'.repeat(5 - vote.stars)}
                       </span>
                     </span>
-                    <span className="text-zinc-500 dark:text-zinc-400 truncate font-mono text-[11px]">
-                      Voto #{index + 1}
+                    <span
+                      className="text-zinc-500 dark:text-zinc-400 truncate font-mono text-[11px] tabular-nums"
+                      title={
+                        changedLater
+                          ? `Cambiado el ${formatCommentTimestamp(vote.updatedAtMs)}`
+                          : undefined
+                      }
+                    >
+                      {formatCommentTimestamp(vote.createdAtMs)}
+                      {changedLater && ' · editado'}
                     </span>
                   </div>
 
@@ -419,7 +438,8 @@ export const AdminFeedbackManager: React.FC<AdminFeedbackManagerProps> = ({
                     </button>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

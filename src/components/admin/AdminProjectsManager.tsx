@@ -42,6 +42,7 @@ import { DEFAULT_IMAGES } from '../../data/samplePortfolio';
 import {
   compressImageToDataUrl,
   formatBytes,
+  isUploadedImage,
   validateAttachmentFile,
 } from '../../lib/fileUtils';
 import { formatShortDate, todayIso } from '../../lib/dateUtils';
@@ -1130,7 +1131,7 @@ export const AdminProjectsManager: React.FC<AdminProjectsManagerProps> = ({
     targetImageDataUrl: string,
     forceReplace = false
   ) => {
-    if (!targetImageDataUrl.startsWith('data:image/')) {
+    if (!isUploadedImage(targetImageDataUrl)) {
       pushToast({
         title: 'Imagen no compatible para lectura automática',
         description: 'Subí una imagen JPG, PNG o WebP para que Gemini cree la nota breve.',
@@ -2497,7 +2498,7 @@ export const AdminProjectsManager: React.FC<AdminProjectsManagerProps> = ({
                   Nota breve de la reflexión {learningImage ? '(se crea automáticamente con Gemini al subir la imagen)' : '(opcional)'}
                 </label>
 
-                {learningImage.startsWith('data:image/') && (
+                {isUploadedImage(learningImage) && (
                   <button
                     type="button"
                     disabled={isGeneratingLearningNote || isGeneratingLearningImg}

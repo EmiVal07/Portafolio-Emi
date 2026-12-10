@@ -27,7 +27,7 @@ import {
   PortfolioCategory,
 } from '../../types/portfolio';
 import { formatLongDate, formatShortDate, todayIso } from '../../lib/dateUtils';
-import { compressImageToDataUrl, downloadImageAsset } from '../../lib/fileUtils';
+import { compressImageToDataUrl, downloadImageAsset, isUploadedImage } from '../../lib/fileUtils';
 import {
   buildUnifiedShowcaseReflections,
   ShowcaseReflectionItem,
@@ -282,7 +282,7 @@ export const AdminReflectionsManager: React.FC<AdminReflectionsManagerProps> = (
     targetImageDataUrl: string,
     options?: { forceReplace?: boolean; replaceAutoTitle?: boolean; fallbackTitle?: string }
   ) => {
-    if (!targetImageDataUrl.startsWith('data:image/')) {
+    if (!isUploadedImage(targetImageDataUrl)) {
       pushToast({
         title: 'Imagen no compatible para lectura automática',
         description: 'Subí una imagen JPG, PNG o WebP para que Gemini cree la nota breve.',
@@ -394,7 +394,7 @@ export const AdminReflectionsManager: React.FC<AdminReflectionsManagerProps> = (
     item: ShowcaseReflectionItem,
     silent = false
   ): Promise<boolean> => {
-    if (!item.imageDataUrl.startsWith('data:image/')) {
+    if (!isUploadedImage(item.imageDataUrl)) {
       if (!silent) {
         pushToast({
           title: 'Imagen no compatible',
@@ -469,7 +469,7 @@ export const AdminReflectionsManager: React.FC<AdminReflectionsManagerProps> = (
   const reflectionsMissingBriefNotes = useMemo(
     () =>
       unifiedReflections.filter(
-        (item) => item.imageDataUrl.startsWith('data:image/') && !item.content.trim()
+        (item) => isUploadedImage(item.imageDataUrl) && !item.content.trim()
       ),
     [unifiedReflections]
   );
@@ -1141,7 +1141,7 @@ export const AdminReflectionsManager: React.FC<AdminReflectionsManagerProps> = (
                 Nota breve de la reflexión {imageDataUrl ? '(creada automáticamente con Gemini al subir imagen)' : '*'}
               </label>
 
-              {imageDataUrl.startsWith('data:image/') && (
+              {isUploadedImage(imageDataUrl) && (
                 <button
                   type="button"
                   disabled={isGeneratingBriefNote || isGeneratingAiImage}
@@ -1462,7 +1462,7 @@ export const AdminReflectionsManager: React.FC<AdminReflectionsManagerProps> = (
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
-                    {item.imageDataUrl.startsWith('data:image/') && (
+                    {isUploadedImage(item.imageDataUrl) && (
                       <button
                         type="button"
                         disabled={

@@ -46,7 +46,7 @@ import {
   isAlertWorthyMilestone,
   sortMilestonesByUrgency,
 } from '../../lib/dateUtils';
-import { QuotaRecoveryNotice } from '../QuotaRecoveryNotice';
+import { DatabaseMigrationPanel } from './DatabaseMigrationPanel';
 
 interface AdminWorkspaceProps {
   onGoPublic: () => void;
@@ -462,33 +462,7 @@ export const AdminWorkspace: React.FC<AdminWorkspaceProps> = ({ onGoPublic }) =>
         )}
 
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10">
-          <QuotaRecoveryNotice className="mb-6" />
-
-          {/* Cloud First-Time Seed Prompt (never shown when quota temporarily blocks reads) */}
-          {!hasCloudSite && !quotaExceeded && (
-            <div className="mb-8 p-5 rounded-2xl bg-white dark:bg-[#141418] border border-orange-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold text-orange-600 dark:text-orange-400">
-                  Primer inicio en la nube
-                </p>
-                <h2 className="font-display text-lg font-bold text-zinc-950 dark:text-white mt-0.5">
-                  Activa tu portafolio en vivo en Firestore
-                </h2>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 max-w-xl">
-                  Carga la estructura inicial (tu perfil, materias de muestra, actividades e hitos) para comenzar a editar todo en tiempo real.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={isSeeding}
-                onClick={handleSeed}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-orange-600 hover:bg-orange-500 rounded-lg transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-              >
-                <CloudUpload className="w-4 h-4" />
-                <span>{isSeeding ? 'Publicando...' : 'Publicar base inicial'}</span>
-              </button>
-            </div>
-          )}
+          <DatabaseMigrationPanel className="mb-6" />
 
           {/* One-Click Profile Sync from Emiliano's Official PDF */}
           {hasCloudSite && hasPendingPdfProfileSync && (

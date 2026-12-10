@@ -23,17 +23,17 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from 'firebase/firestore';
+  db,
+} from '../lib/db';
 import {
   auth,
-  db,
   googleProvider,
   handleFirestoreError,
   isQuotaExceededError,
   OperationType,
 } from '../lib/firebase';
 import { getCachedDocumentBlob, setCachedDocumentBlob } from '../lib/blobCache';
-import { fetchPublicSnapshot, requestPublicSnapshotRefresh } from '../lib/publicSnapshot';
+import { fetchPublicSnapshot } from '../lib/publicSnapshot';
 import {
   CLOUD_CACHE_TTL_MS,
   getPortfolioMirrorMeta,
@@ -84,6 +84,7 @@ import {
   base64ToBlob,
   fileToBase64,
   generateSafeId,
+  isUploadedImage,
   splitBase64IntoChunks,
   triggerBlobDownload,
   validateAttachmentFile,
@@ -374,9 +375,6 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     pendingMirrorBroadcastRef.current = true;
     setLastSyncedAt(Date.now());
     setIsShowingCachedData(false);
-    // Admin edits: refresh the shared copy public visitors read.
-    // No-op for visitors (not signed in) and rejected by the server for non-admins.
-    requestPublicSnapshotRefresh();
   }, []);
 
   const handleMutationError = useCallback(
@@ -1401,7 +1399,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const outdatedSubjectCovers = useMemo(() => {
     return cloudSubjects.filter((subj) => {
-      if (subj.coverImage.startsWith('data:image/')) return false;
+      if (isUploadedImage(subj.coverImage)) return false;
       const recommended = getRecommendedCoverForSubject(subj);
       return subj.coverImage !== recommended;
     });

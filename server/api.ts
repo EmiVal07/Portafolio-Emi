@@ -4,7 +4,7 @@ import fs from 'fs';
 import mammoth from 'mammoth';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
-import { registerPublicSnapshotRoutes } from './publicSnapshot';
+import { registerDataStoreRoutes } from './dataStore';
 
 const ADMIN_EMAIL = 'emikapovalenzuela@gmail.com';
 const FREE_GEMINI_MODEL = 'gemini-4-hydrogen';
@@ -1964,10 +1964,10 @@ export function createApiApp(): express.Express {
   });
 
   // -------------------------------------------------------------------------
-  // GET /api/public-snapshot (shared, CDN-cached copy for public visitors)
-  // POST /api/public-snapshot/purge (admin: refresh it after an edit)
+  // Portfolio database in Netlify Blobs: /api/db/*, /api/media/*,
+  // /api/public-snapshot (see server/dataStore.ts)
   // -------------------------------------------------------------------------
-  registerPublicSnapshotRoutes(app, requireAdminAuth);
+  registerDataStoreRoutes(app, requireAdminAuth);
 
   // -------------------------------------------------------------------------
   // GET /healthz (Cloud Run health check)

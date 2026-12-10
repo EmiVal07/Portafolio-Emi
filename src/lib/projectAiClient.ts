@@ -1,6 +1,7 @@
 import { auth } from './firebase';
 import { fileToBase64 } from './fileUtils';
 import { normalizeAiPhotoToCoverDataUrl } from './projectGuidance';
+import { toImageDataUrl } from './fileUtils';
 
 async function getAdminAuthHeader(): Promise<string> {
   const currentUser = auth.currentUser;
@@ -214,7 +215,7 @@ export async function generateReflectionBriefNoteWithGemini(params: {
       Authorization: authHeader,
     },
     body: JSON.stringify({
-      imageDataUrl: params.imageDataUrl,
+      imageDataUrl: await toImageDataUrl(params.imageDataUrl),
       title: params.title || '',
       subjectName: params.subjectName || '',
       projectTitle: params.projectTitle || '',

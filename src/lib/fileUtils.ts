@@ -220,3 +220,25 @@ export function generateSafeId(prefix: string): string {
       : Math.random().toString(36).slice(2, 12);
   return `${prefix}_${Date.now().toString(36)}_${randomPart}`;
 }
+
+/**
+ * True for images uploaded to the portfolio: data URLs (not saved yet) or
+ * images stored on Netlify (/api/media/...).
+ */
+export function isUploadedImage(url: string): boolean {
+  return url.startsWith('data:image/') || url.startsWith('/api/media/');
+}
+
+/** Returns the image as a data URL, downloading it first if it is stored on Netlify. */
+export async function toImageDataUrl(url: string): Promise<string> {
+  if (!url || url.startsWith('data:')) return url;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('No se pudo leer la imagen guardada.');
+  const blob = await response.blob();
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen guardada.'));
+    reader.readAsDataURL(blob);
+  });
+}

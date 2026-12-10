@@ -131,7 +131,7 @@ export async function restoreFilesToNetlify(files: File[]): Promise<RestoreFiles
     const snap = await getDocs(collection(db, parent));
     for (const d of snap.docs) {
       const data = d.data();
-      const name = String(data.fileName || '').trim().toLowerCase();
+      const name = String(data.fileName || '').normalize('NFC').trim().toLowerCase();
       if (name) byName.set(name, { parent, id: d.id, published: data.published === true });
     }
   }
@@ -139,7 +139,7 @@ export async function restoreFilesToNetlify(files: File[]): Promise<RestoreFiles
   const restored: string[] = [];
   const unmatched: string[] = [];
   for (const file of files) {
-    const target = byName.get(file.name.trim().toLowerCase());
+    const target = byName.get(file.name.normalize('NFC').trim().toLowerCase());
     if (!target) {
       unmatched.push(file.name);
       continue;

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <script>
+      (function () {
+        try {
+          if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              regs.forEach(function (reg) {
+                reg.unregister().catch(function () {});
+              });
+            });
+          }
+          if (typeof caches !== 'undefined' && caches.keys) {
+            caches.keys().then(function (keys) {
+              keys.forEach(function (key) {
+                caches.delete(key).catch(function () {});
+              });
+            });
+          }
+        } catch (_eCache) {}
+        try {
+          var saved = localStorage.getItem('portfolio_theme');
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (_e) {
+          document.documentElement.classList.add('dark');
+        }
+        try {
+          var patchFetch = function (target) {
+            if (!target) return;
+            var desc = Object.getOwnPropertyDescriptor(target, 'fetch');
+            if (desc && desc.get && !desc.set && desc.configurable) {
+              Object.defineProperty(target, 'fetch', {
+                configurable: true,
+                enumerable: desc.enumerable,
+                get: desc.get,
+                set: function () {},
+              });
+            }
+          };
+          patchFetch(window);
+          if (typeof Window !== 'undefined') patchFetch(Window.prototype);
+        } catch (_e2) {}
+        try {
+          window.addEventListener(
+            'error',
+            function (event) {
+              var src = (event && event.filename) || '';
+              var stack = (event && event.error && event.error.stack) || '';
+              if (
+                src.indexOf('chrome-extension://') === 0 ||
+                src.indexOf('moz-extension://') === 0 ||
+                (stack.indexOf('chrome-extension://') !== -1 &&
+                  String(event.message || '').indexOf('Cannot set property fetch') !== -1)
+              ) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+              }
+            },
+            true
+          );
+          window.addEventListener(
+            'unhandledrejection',
+            function (event) {
+              var reason = event && event.reason;
+              var stack = (reason && reason.stack) || '';
+              var msg = (reason && reason.message) || String(reason || '');
+              if (
+                stack.indexOf('chrome-extension://') !== -1 &&
+                msg.indexOf('Cannot set property fetch') !== -1
+              ) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+              }
+            },
+            true
+          );
+        } catch (_e3) {}
+      })();
+    </script>
+    <title>Portafolio · Formación Pedagógica</title>
+    <meta
+      name="description"
+      content="Portafolio académico de formación pedagógica organizado por materias, trabajos prácticos con visor PDF, imágenes y reflexiones."
+    />
+    <meta
+      property="og:title"
+      content="Portafolio · Formación Pedagógica"
+    />
+    <meta
+      property="og:description"
+      content="Portafolio académico de formación pedagógica organizado por materias, trabajos prácticos con visor PDF, imágenes y reflexiones."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-zinc-50 dark:bg-[#0B0B0D] text-zinc-950 dark:text-zinc-100 antialiased selection:bg-orange-500 selection:text-white transition-colors duration-150">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

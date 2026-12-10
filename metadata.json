@@ -1,0 +1,6 @@
+{
+  "name": "Portafolio Pedagógico",
+  "description": "Portafolio académico de formación pedagógica en la nube con evidencias docentes, carga de archivos Word y PDF, reflexiones intuitivas, hitos académicos con notificaciones y exportación a PDF para supervisores.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

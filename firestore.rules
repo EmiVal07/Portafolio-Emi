@@ -1,0 +1,766 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Global Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          (request.auth.token.email is string && request.auth.token.email.lower() == 'emikapovalenzuela@gmail.com')
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string && (id == '' || isValidId(id));
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidOptionalDateString(val) {
+      return val is string && (val == '' || isValidDateString(val));
+    }
+
+    function isValidTimeString(val) {
+      return val is string && val.size() <= 10 && val.matches('^([0-9]{2}:[0-9]{2})?$');
+    }
+
+    function isValidCategory(val) {
+      return val in [
+        'Trabajos prácticos', 'Imágenes', 'Reflexiones', 'Videos', 'Presentaciones', 'Otros',
+        'Planificaciones', 'Prácticas', 'Didáctica', 'Evaluación'
+      ];
+    }
+
+    function isValidTagList(tags, maxLen) {
+      return tags is list
+        && tags.size() <= maxLen
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 40));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'brandName', 'heroTagline', 'fullName', 'roleTitle', 'institution',
+          'courseName', 'academicTerm', 'publicEmail', 'location', 'supervisorName',
+          'bio', 'teachingPhilosophy', 'photoDataUrl', 'footerNote',
+          'showPublicEmail', 'showReflections', 'showGallery', 'showMilestones',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'brandName', 'heroTagline', 'fullName', 'roleTitle', 'institution',
+          'courseName', 'academicTerm', 'publicEmail', 'whatsappNumber', 'whatsappMessage',
+          'location', 'supervisorName',
+          'bio', 'teachingPhilosophy', 'photoDataUrl', 'footerNote',
+          'showPublicEmail', 'showWhatsappButton', 'showReflections', 'showGallery', 'showMilestones',
+          'workExperience', 'educationAndAwards', 'ventureName', 'ventureUrl',
+          'ventureDescription', 'interestsAndFocus', 'interestsTopics', 'trainingObjective',
+          'shareMessageTemplate',
+          'updatedAt'
+        ])
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 80
+        && data.heroTagline is string && data.heroTagline.size() <= 140
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.roleTitle is string && data.roleTitle.size() <= 140
+        && data.institution is string && data.institution.size() <= 160
+        && data.courseName is string && data.courseName.size() <= 160
+        && data.academicTerm is string && data.academicTerm.size() <= 80
+        && data.publicEmail is string && data.publicEmail.size() <= 160
+        && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 24))
+        && (!('whatsappMessage' in data) || (data.whatsappMessage is string && data.whatsappMessage.size() <= 240))
+        && data.location is string && data.location.size() <= 120
+        && data.supervisorName is string && data.supervisorName.size() <= 120
+        && data.bio is string && data.bio.size() <= 2000
+        && data.teachingPhilosophy is string && data.teachingPhilosophy.size() <= 1500
+        && data.photoDataUrl is string && data.photoDataUrl.size() <= 250000
+        && data.footerNote is string && data.footerNote.size() <= 240
+        && data.showPublicEmail is bool
+        && (!('showWhatsappButton' in data) || data.showWhatsappButton is bool)
+        && data.showReflections is bool
+        && data.showGallery is bool
+        && data.showMilestones is bool
+        && (!('workExperience' in data) || (data.workExperience is string && data.workExperience.size() <= 3500))
+        && (!('educationAndAwards' in data) || (data.educationAndAwards is string && data.educationAndAwards.size() <= 3500))
+        && (!('ventureName' in data) || (data.ventureName is string && data.ventureName.size() <= 120))
+        && (!('ventureUrl' in data) || (data.ventureUrl is string && data.ventureUrl.size() <= 200 && (data.ventureUrl == '' || data.ventureUrl.matches('^https?://.*$'))))
+        && (!('ventureDescription' in data) || (data.ventureDescription is string && data.ventureDescription.size() <= 1800))
+        && (!('interestsAndFocus' in data) || (data.interestsAndFocus is string && data.interestsAndFocus.size() <= 1500))
+        && (!('interestsTopics' in data) || (data.interestsTopics is string && data.interestsTopics.size() <= 300))
+        && (!('trainingObjective' in data) || (data.trainingObjective is string && data.trainingObjective.size() <= 1500))
+        && (!('shareMessageTemplate' in data) || (data.shareMessageTemplate is string && data.shareMessageTemplate.size() <= 2000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll([
+          'code', 'name', 'term', 'professor', 'shortDescription',
+          'fullDescription', 'pedagogicalFocus', 'accentTone', 'coverImage',
+          'order', 'published', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'name', 'term', 'professor', 'shortDescription',
+          'fullDescription', 'pedagogicalFocus', 'accentTone', 'coverImage',
+          'order', 'published', 'createdAt', 'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 32
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.term is string && data.term.size() <= 80
+        && data.professor is string && data.professor.size() <= 120
+        && data.shortDescription is string && data.shortDescription.size() <= 400
+        && data.fullDescription is string && data.fullDescription.size() <= 4000
+        && data.pedagogicalFocus is string && data.pedagogicalFocus.size() <= 1200
+        && data.accentTone in ['vibrant', 'amber', 'burnt']
+        && data.coverImage is string && data.coverImage.size() <= 250000
+        && data.order is number && data.order >= 0 && data.order <= 999
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'subjectId', 'code', 'title', 'category', 'tags', 'date',
+          'summary', 'processDescription', 'learningObtained', 'competencies',
+          'reviewState', 'coverImage', 'published', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'subjectId', 'code', 'title', 'category', 'tags', 'date',
+          'summary', 'processDescription', 'learningObtained', 'competencies',
+          'reviewState', 'coverImage', 'learningImage', 'videoUrl', 'order', 'published', 'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalId(data.subjectId)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 32
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && isValidCategory(data.category)
+        && isValidTagList(data.tags, 10)
+        && isValidDateString(data.date)
+        && data.summary is string && data.summary.size() <= 600
+        && data.processDescription is string && data.processDescription.size() <= 6000
+        && data.learningObtained is string && data.learningObtained.size() <= 6000
+        && data.competencies is string && data.competencies.size() <= 1000
+        && data.reviewState in ['borrador', 'en_revision', 'validado']
+        && data.coverImage is string && data.coverImage.size() <= 250000
+        && (!('learningImage' in data) || (data.learningImage is string && data.learningImage.size() <= 250000))
+        && (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 500 && (data.videoUrl == '' || data.videoUrl.matches('^https://.*$'))))
+        && (!('order' in data) || (data.order is number && data.order >= 0 && data.order <= 9999))
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttachment(data) {
+      return data.keys().hasAll([
+          'projectId', 'fileName', 'fileKind', 'mimeType',
+          'sizeBytes', 'chunkCount', 'published', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'projectId', 'fileName', 'fileKind', 'mimeType',
+          'sizeBytes', 'chunkCount', 'published', 'createdAt'
+        ])
+        && isValidId(data.projectId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.fileKind in ['pdf', 'word']
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 140
+        && data.sizeBytes is number && data.sizeBytes >= 1 && data.sizeBytes <= 4200000
+        && data.chunkCount is number && data.chunkCount >= 1 && data.chunkCount <= 12
+        && data.published is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFileChunk(data) {
+      return data.keys().hasAll(['index', 'data', 'published', 'createdAt'])
+        && data.keys().hasOnly(['index', 'data', 'published', 'createdAt'])
+        && data.index is number && data.index >= 0 && data.index <= 11
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 500000
+        && data.published is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReflection(data) {
+      return data.keys().hasAll([
+          'subjectId', 'projectId', 'title', 'content', 'category',
+          'tags', 'pinned', 'published', 'date', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'subjectId', 'projectId', 'title', 'content', 'imageDataUrl', 'category',
+          'tags', 'pinned', 'published', 'date', 'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalId(data.subjectId)
+        && isValidOptionalId(data.projectId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.content is string && data.content.size() <= 5000
+        && (!('imageDataUrl' in data) || (data.imageDataUrl is string && data.imageDataUrl.size() <= 250000))
+        && (data.content.size() >= 1 || ('imageDataUrl' in data && data.imageDataUrl.size() >= 1))
+        && isValidCategory(data.category)
+        && isValidTagList(data.tags, 8)
+        && data.pinned is bool
+        && data.published is bool
+        && isValidDateString(data.date)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryImage(data) {
+      return data.keys().hasAll([
+          'subjectId', 'title', 'caption', 'imageDataUrl', 'date',
+          'published', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'subjectId', 'projectId', 'title', 'caption', 'imageDataUrl', 'date',
+          'published', 'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalId(data.subjectId)
+        && (!('projectId' in data) || isValidOptionalId(data.projectId))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.caption is string && data.caption.size() <= 500
+        && data.imageDataUrl is string && data.imageDataUrl.size() >= 1 && data.imageDataUrl.size() <= 250000
+        && isValidDateString(data.date)
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRating(data) {
+      return data.keys().hasAll([
+          'projectId', 'voterId', 'stars', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'projectId', 'voterId', 'stars', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.projectId)
+        && data.voterId is string && data.voterId.size() >= 8 && data.voterId.size() <= 64
+        && data.voterId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.stars is int && data.stars >= 1 && data.stars <= 5
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll([
+          'projectId', 'firstName', 'lastName', 'authorRole', 'content', 'published', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'projectId', 'firstName', 'lastName', 'authorRole', 'content', 'published', 'createdAt'
+        ])
+        && isValidId(data.projectId)
+        && data.firstName is string && data.firstName.size() >= 2 && data.firstName.size() <= 60
+        && data.lastName is string && data.lastName.size() >= 2 && data.lastName.size() <= 60
+        && data.authorRole is string && data.authorRole.size() <= 80
+        && data.content is string && data.content.size() >= 3 && data.content.size() <= 1500
+        && data.published is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMilestone(data) {
+      return data.keys().hasAll([
+          'subjectId', 'projectId', 'title', 'dueDate', 'dueTime', 'category',
+          'notes', 'priority', 'completed', 'notificationRead', 'published',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'subjectId', 'projectId', 'title', 'dueDate', 'dueTime', 'endDate', 'category',
+          'notes', 'priority', 'source', 'sourceDocId', 'eventType',
+          'completed', 'notificationRead', 'alertDismissed', 'published',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidOptionalId(data.subjectId)
+        && isValidOptionalId(data.projectId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && isValidDateString(data.dueDate)
+        && isValidTimeString(data.dueTime)
+        && (!('endDate' in data) || isValidOptionalDateString(data.endDate))
+        && isValidCategory(data.category)
+        && data.notes is string && data.notes.size() <= 1500
+        && data.priority in ['alta', 'media', 'baja']
+        && (!('source' in data) || data.source in ['manual', 'general_schedule', 'subject_roadmap'])
+        && (!('sourceDocId' in data) || isValidOptionalId(data.sourceDocId))
+        && (!('eventType' in data) || data.eventType in ['clase', 'entrega', 'evaluacion', 'encuentro', 'feriado', 'hito'])
+        && data.completed is bool
+        && data.notificationRead is bool
+        && (!('alertDismissed' in data) || data.alertDismissed is bool)
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubjectRoadmap(data) {
+      return data.keys().hasAll([
+          'subjectId', 'title', 'fileName', 'fileKind', 'mimeType', 'sizeBytes',
+          'chunkCount', 'summary', 'objectives', 'structuredContent',
+          'evaluationCriteria', 'scheduleNotes', 'published', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'subjectId', 'title', 'fileName', 'fileKind', 'mimeType', 'sizeBytes',
+          'chunkCount', 'summary', 'objectives', 'structuredContent',
+          'evaluationCriteria', 'scheduleNotes', 'published', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.subjectId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.fileName is string && data.fileName.size() <= 200
+        && data.fileKind in ['pdf', 'word', 'none']
+        && data.mimeType is string && data.mimeType.size() <= 140
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 4200000
+        && data.chunkCount is number && data.chunkCount >= 0 && data.chunkCount <= 12
+        && data.summary is string && data.summary.size() <= 1200
+        && data.objectives is string && data.objectives.size() <= 4000
+        && data.structuredContent is string && data.structuredContent.size() <= 20000
+        && data.evaluationCriteria is string && data.evaluationCriteria.size() <= 4000
+        && data.scheduleNotes is string && data.scheduleNotes.size() <= 3000
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScheduleDocId(docId) {
+      return docId in ['general', 'semestre_1', 'semestre_2', 'semestre_3'];
+    }
+
+    function isValidScheduleDocument(data) {
+      return data.keys().hasAll([
+          'title', 'academicTerm', 'summary', 'fileName', 'fileKind', 'mimeType',
+          'sizeBytes', 'chunkCount', 'eventCount', 'published', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'semesterKey', 'title', 'academicTerm', 'summary', 'fileName', 'fileKind', 'mimeType',
+          'sizeBytes', 'chunkCount', 'eventCount', 'published', 'updatedAt'
+        ])
+        && (!('semesterKey' in data) || isValidScheduleDocId(data.semesterKey))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.academicTerm is string && data.academicTerm.size() <= 120
+        && data.summary is string && data.summary.size() <= 2000
+        && data.fileName is string && data.fileName.size() <= 200
+        && data.fileKind in ['pdf', 'word', 'none']
+        && data.mimeType is string && data.mimeType.size() <= 140
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 4200000
+        && data.chunkCount is number && data.chunkCount >= 0 && data.chunkCount <= 12
+        && data.eventCount is number && data.eventCount >= 0 && data.eventCount <= 500
+        && data.published is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Admin Registry (Server/Console managed only)
+    // -------------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && request.auth.uid == adminId && isValidId(adminId);
+      allow list, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Public Portfolio Site Configuration (Live-editable by Admin)
+    // -------------------------------------------------------------------------
+    match /portfolio/{docId} {
+      allow get: if docId == 'site';
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && docId == 'site'
+        && isValidSiteConfig(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && docId == 'site'
+        && isValidSiteConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName', 'heroTagline', 'fullName', 'roleTitle', 'institution',
+          'courseName', 'academicTerm', 'publicEmail', 'whatsappNumber', 'whatsappMessage',
+          'location', 'supervisorName',
+          'bio', 'teachingPhilosophy', 'photoDataUrl', 'footerNote',
+          'showPublicEmail', 'showWhatsappButton', 'showReflections', 'showGallery', 'showMilestones',
+          'workExperience', 'educationAndAwards', 'ventureName', 'ventureUrl',
+          'ventureDescription', 'interestsAndFocus', 'interestsTopics', 'trainingObjective',
+          'shareMessageTemplate',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Subjects (Materias)
+    // -------------------------------------------------------------------------
+    match /subjects/{subjectId} {
+      allow get: if isValidId(subjectId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(subjectId)
+        && isValidSubject(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'name', 'term', 'professor', 'shortDescription',
+            'fullDescription', 'pedagogicalFocus', 'accentTone', 'coverImage',
+            'order', 'published', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['published', 'updatedAt'])
+        );
+
+      allow delete: if isAdmin() && isValidId(subjectId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Pedagogical Projects / Activities
+    // -------------------------------------------------------------------------
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'subjectId', 'code', 'title', 'category', 'tags', 'date',
+            'summary', 'processDescription', 'learningObtained', 'competencies',
+            'reviewState', 'coverImage', 'learningImage', 'videoUrl', 'order', 'published', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['published', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['reviewState', 'updatedAt'])
+        );
+
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Attachments & File Chunks (Master Gate parent validation)
+    // -------------------------------------------------------------------------
+    match /attachments/{attachmentId} {
+      allow get: if isValidId(attachmentId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(attachmentId)
+        && isValidAttachment(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId));
+
+      allow update: if isAdmin()
+        && isValidId(attachmentId)
+        && isValidAttachment(incoming())
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['published']);
+
+      allow delete: if isAdmin() && isValidId(attachmentId);
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(attachmentId) && isValidId(chunkId) && (existing().published == true || isAdmin());
+        allow list: if isValidId(attachmentId) && (resource.data.published == true || isAdmin());
+
+        allow create: if isAdmin()
+          && isValidId(attachmentId)
+          && isValidId(chunkId)
+          && isValidFileChunk(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/attachments/$(attachmentId));
+
+        allow update: if isAdmin()
+          && isValidId(attachmentId)
+          && isValidId(chunkId)
+          && isValidFileChunk(incoming())
+          && incoming().index == existing().index
+          && incoming().data == existing().data
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['published']);
+
+        allow delete: if isAdmin() && isValidId(attachmentId) && isValidId(chunkId);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Pedagogical Reflections
+    // -------------------------------------------------------------------------
+    match /reflections/{reflectionId} {
+      allow get: if isValidId(reflectionId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(reflectionId)
+        && isValidReflection(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(reflectionId)
+        && isValidReflection(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'subjectId', 'projectId', 'title', 'content', 'imageDataUrl', 'category',
+            'tags', 'pinned', 'published', 'date', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['published', 'updatedAt'])
+        );
+
+      allow delete: if isAdmin() && isValidId(reflectionId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Visual Gallery Images
+    // -------------------------------------------------------------------------
+    match /gallery/{imageId} {
+      allow get: if isValidId(imageId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(imageId)
+        && isValidGalleryImage(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(imageId)
+        && isValidGalleryImage(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'subjectId', 'projectId', 'title', 'caption', 'imageDataUrl', 'date', 'published', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['published', 'updatedAt'])
+        );
+
+      allow delete: if isAdmin() && isValidId(imageId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Subject Roadmaps (Hojas de ruta opcionales por materia)
+    // -------------------------------------------------------------------------
+    match /subjectRoadmaps/{subjectId} {
+      allow get: if isValidId(subjectId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(subjectId)
+        && isValidSubjectRoadmap(incoming())
+        && incoming().subjectId == subjectId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/subjects/$(subjectId));
+
+      allow update: if isAdmin()
+        && isValidId(subjectId)
+        && isValidSubjectRoadmap(incoming())
+        && incoming().subjectId == existing().subjectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'fileName', 'fileKind', 'mimeType', 'sizeBytes', 'chunkCount',
+            'summary', 'objectives', 'structuredContent', 'evaluationCriteria',
+            'scheduleNotes', 'published', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['published', 'updatedAt'])
+        );
+
+      allow delete: if isAdmin() && isValidId(subjectId);
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(subjectId) && isValidId(chunkId) && (existing().published == true || isAdmin());
+        allow list: if isValidId(subjectId) && (resource.data.published == true || isAdmin());
+
+        allow create: if isAdmin()
+          && isValidId(subjectId)
+          && isValidId(chunkId)
+          && isValidFileChunk(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/subjectRoadmaps/$(subjectId));
+
+        allow update: if isAdmin()
+          && isValidId(subjectId)
+          && isValidId(chunkId)
+          && isValidFileChunk(incoming())
+          && incoming().index == existing().index
+          && incoming().data == existing().data
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['published']);
+
+        allow delete: if isAdmin() && isValidId(subjectId) && isValidId(chunkId);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Schedule Documents (Cronograma general y cronogramas por semestre)
+    // -------------------------------------------------------------------------
+    match /scheduleDocuments/{docId} {
+      allow get: if isValidScheduleDocId(docId) && (resource == null || existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidScheduleDocId(docId)
+        && isValidScheduleDocument(incoming())
+        && (!('semesterKey' in incoming()) || incoming().semesterKey == docId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidScheduleDocId(docId)
+        && isValidScheduleDocument(incoming())
+        && (!('semesterKey' in incoming()) || incoming().semesterKey == docId)
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'semesterKey', 'title', 'academicTerm', 'summary', 'fileName', 'fileKind', 'mimeType',
+          'sizeBytes', 'chunkCount', 'eventCount', 'published', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidScheduleDocId(docId);
+
+      match /chunks/{chunkId} {
+        allow get: if isValidScheduleDocId(docId) && isValidId(chunkId) && (existing().published == true || isAdmin());
+        allow list: if isValidScheduleDocId(docId) && (resource.data.published == true || isAdmin());
+
+        allow create: if isAdmin()
+          && isValidScheduleDocId(docId)
+          && isValidId(chunkId)
+          && isValidFileChunk(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/scheduleDocuments/$(docId));
+
+        allow update: if isAdmin()
+          && isValidScheduleDocId(docId)
+          && isValidId(chunkId)
+          && isValidFileChunk(incoming())
+          && incoming().index == existing().index
+          && incoming().data == existing().data
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['published']);
+
+        allow delete: if isAdmin() && isValidScheduleDocId(docId) && isValidId(chunkId);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Academic Milestones & Calendar Events
+    // -------------------------------------------------------------------------
+    match /milestones/{milestoneId} {
+      allow get: if isValidId(milestoneId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(milestoneId)
+        && isValidMilestone(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(milestoneId)
+        && isValidMilestone(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'subjectId', 'projectId', 'title', 'dueDate', 'dueTime', 'endDate', 'category',
+            'notes', 'priority', 'source', 'sourceDocId', 'eventType',
+            'completed', 'notificationRead', 'alertDismissed', 'published', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['notificationRead', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['alertDismissed', 'notificationRead', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['alertDismissed', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['published', 'updatedAt'])
+        );
+
+      allow delete: if isAdmin() && isValidId(milestoneId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Public Star Ratings for Published Works and Published Subjects
+    // -------------------------------------------------------------------------
+    match /ratings/{ratingId} {
+      allow get: if isValidId(ratingId);
+      allow list: if resource.data.stars >= 1 && resource.data.stars <= 5;
+
+      allow create: if isValidId(ratingId)
+        && isValidRating(incoming())
+        && ratingId == incoming().projectId + '__' + incoming().voterId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+            && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.published == true
+          ) || (
+            exists(/databases/$(database)/documents/subjects/$(incoming().projectId))
+            && get(/databases/$(database)/documents/subjects/$(incoming().projectId)).data.published == true
+          )
+        );
+
+      allow update: if isValidId(ratingId)
+        && isValidRating(incoming())
+        && ratingId == existing().projectId + '__' + existing().voterId
+        && incoming().projectId == existing().projectId
+        && incoming().voterId == existing().voterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['stars', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(ratingId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Public Comments on Published Works (Mandatory First & Last Name + Optional Role)
+    // -------------------------------------------------------------------------
+    match /comments/{commentId} {
+      allow get: if isValidId(commentId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+
+      allow create: if isValidId(commentId)
+        && isValidComment(incoming())
+        && incoming().published == true
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.published == true;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(commentId);
+    }
+  }
+}

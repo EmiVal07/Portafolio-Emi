@@ -986,12 +986,18 @@ async function selectBestRealisticCatalogPhoto(params: {
 
 /**
  * Document analysis must answer before Netlify stops the function at 30 s.
- * The main model gets a short attempt; if it is busy (503 "high demand"),
- * rate-limited or slow, a second model gets the rest of the time.
+ * Each model gets a short attempt; if it is busy (503 "high demand"),
+ * rate-limited or slow, the next one is tried with the time that is left.
+ * The last one is a light model that is usually less busy.
  */
 const DOCUMENT_ANALYSIS_BUDGET_MS = 25_000;
-const DOCUMENT_ANALYSIS_PRIMARY_MS = 11_000;
-const FALLBACK_GEMINI_MODEL = 'gemini-3.8-flash';
+const DOCUMENT_ANALYSIS_ATTEMPTS: Array<{ model: string; maxMs: number; thinking: boolean }> = [
+  { model: FREE_GEMINI_MODEL, maxMs: 8_000, thinking: true },
+  { model: 'gemini-3.8-flash', maxMs: 8_000, thinking: false },
+  { model: 'gemini-2.5-flash-lite', maxMs: 25_000, thinking: false },
+];
+/** Below this many milliseconds left there is no point in trying another model. */
+const DOCUMENT_ANALYSIS_MIN_ATTEMPT_MS = 4_000;
 
 function isRetryableGeminiError(error: unknown): boolean {
   const msg = error instanceof Error ? error.message : String(error || '');
@@ -1177,26 +1183,28 @@ export function createApiApp(): express.Express {
         },
       };
       const startedAt = Date.now();
-      let response;
-      try {
-        response = await ai.models.generateContent({
-          model: FREE_GEMINI_MODEL,
-          contents,
-          config: {
-            ...analysisConfig,
-            httpOptions: { timeout: DOCUMENT_ANALYSIS_PRIMARY_MS },
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          },
-        });
-      } catch (primaryError) {
-        if (!isRetryableGeminiError(primaryError)) throw primaryError;
-        const remainingMs = Math.max(8_000, DOCUMENT_ANALYSIS_BUDGET_MS - (Date.now() - startedAt));
-        response = await ai.models.generateContent({
-          model: FALLBACK_GEMINI_MODEL,
-          contents,
-          config: { ...analysisConfig, httpOptions: { timeout: remainingMs } },
-        });
+      let response: Awaited<ReturnType<typeof ai.models.generateContent>> | undefined;
+      let lastError: unknown;
+      for (const attempt of DOCUMENT_ANALYSIS_ATTEMPTS) {
+        const remainingMs = DOCUMENT_ANALYSIS_BUDGET_MS - (Date.now() - startedAt);
+        if (remainingMs < DOCUMENT_ANALYSIS_MIN_ATTEMPT_MS) break;
+        try {
+          response = await ai.models.generateContent({
+            model: attempt.model,
+            contents,
+            config: {
+              ...analysisConfig,
+              httpOptions: { timeout: Math.min(attempt.maxMs, remainingMs) },
+              ...(attempt.thinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+            },
+          });
+          break;
+        } catch (attemptError) {
+          lastError = attemptError;
+          if (!isRetryableGeminiError(attemptError)) throw attemptError;
+        }
       }
+      if (!response) throw lastError ?? new Error('timeout');
 
       const rawJson = (response.text || '{}').trim();
       const parsed = JSON.parse(rawJson) as {

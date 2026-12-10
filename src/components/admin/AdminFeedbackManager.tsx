@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
-import { AdminSection, ProjectRating } from '../../types/portfolio';
+import { AdminSection, COMMENT_ROLES, ProjectRating } from '../../types/portfolio';
 import { CompactSortMenu } from '../CompactSortMenu';
 
 interface AdminFeedbackManagerProps {
@@ -83,6 +83,7 @@ export const AdminFeedbackManager: React.FC<AdminFeedbackManagerProps> = ({
     setSubjectFilter(initialSubjectId);
   }, [initialSubjectId]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
   const [sortBy, setSortBy] = useState<FeedbackSort>('recent');
   const [confirmDeleteCommentId, setConfirmDeleteCommentId] = useState<string | null>(null);
   const [confirmDeleteRatingId, setConfirmDeleteRatingId] = useState<string | null>(null);
@@ -180,10 +181,22 @@ export const AdminFeedbackManager: React.FC<AdminFeedbackManagerProps> = ({
     };
   }, [ratings, projectMap, subjectMap]);
 
+  const roleOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of comments) {
+      const role = (c.authorRole || '').trim() || 'Sin rol';
+      counts.set(role, (counts.get(role) || 0) + 1);
+    }
+    const known: string[] = [...COMMENT_ROLES];
+    const extra = [...counts.keys()].filter((r) => !known.includes(r)).sort((a, b) => a.localeCompare(b, 'es'));
+    return [...known, ...extra].map((role) => ({ role, count: counts.get(role) || 0 }));
+  }, [comments]);
+
   const filteredComments = useMemo(() => {
     const q = normalizeSearchText(searchQuery.trim());
     const matches = enrichedComments.filter((entry) => {
       if (subjectFilter && entry.subjectId !== subjectFilter) return false;
+      if (roleFilter && ((entry.comment.authorRole || '').trim() || 'Sin rol') !== roleFilter) return false;
       if (q) {
         const hay = normalizeSearchText(
           [
@@ -208,7 +221,7 @@ export const AdminFeedbackManager: React.FC<AdminFeedbackManagerProps> = ({
       return timeB - timeA;
     });
     return sorted;
-  }, [enrichedComments, subjectFilter, searchQuery, sortBy]);
+  }, [enrichedComments, subjectFilter, roleFilter, searchQuery, sortBy]);
 
   const sortRatingGroups = (groups: RatedItemSummary[]) => {
     const q = normalizeSearchText(searchQuery.trim());
@@ -249,12 +262,14 @@ export const AdminFeedbackManager: React.FC<AdminFeedbackManagerProps> = ({
 
   const hasActiveFilters =
     Boolean(subjectFilter) ||
+    Boolean(roleFilter) ||
     searchQuery.trim().length > 0 ||
     activeView !== 'todos' ||
     sortBy !== 'recent';
 
   const resetFilters = () => {
     setSubjectFilter('');
+    setRoleFilter('');
     setSearchQuery('');
     setActiveView('todos');
     setSortBy('recent');
@@ -519,6 +534,20 @@ export const AdminFeedbackManager: React.FC<AdminFeedbackManagerProps> = ({
             ))}
           </select>
 
+          <select
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            aria-label="Filtrar comentarios por rol"
+            className="px-2.5 py-1.5 text-xs bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#27272F] rounded-lg text-zinc-800 dark:text-zinc-200 focus:border-orange-500 min-h-[36px] max-w-[220px] cursor-pointer"
+          >
+            <option value="">Todos los roles</option>
+            {roleOptions.map(({ role, count }) => (
+              <option key={role} value={role}>
+                {role} ({count})
+              </option>
+            ))}
+          </select>
+
           <CompactSortMenu
             value={sortBy}
             defaultValue="recent"
@@ -623,14 +652,19 @@ export const AdminFeedbackManager: React.FC<AdminFeedbackManagerProps> = ({
                         <span className="font-semibold text-zinc-950 dark:text-white">
                           {comment.firstName} {comment.lastName}
                         </span>
-                        {comment.authorRole && (
-                          <>
-                            <span className="text-zinc-400 dark:text-zinc-600">·</span>
-                            <span className="text-orange-600 dark:text-orange-400 font-medium">
-                              {comment.authorRole}
-                            </span>
-                          </>
-                        )}
+                        <span className="text-zinc-400 dark:text-zinc-600">·</span>
+                        <button
+                          type="button"
+                          onClick={() => setRoleFilter((comment.authorRole || '').trim() || 'Sin rol')}
+                          title="Filtrar por este rol"
+                          className={`px-1.5 py-0.5 rounded-md font-medium cursor-pointer ${
+                            comment.authorRole
+                              ? 'bg-orange-500/15 text-orange-700 dark:text-orange-400'
+                              : 'bg-zinc-200/70 dark:bg-[#23232D] text-zinc-500 dark:text-zinc-400'
+                          }`}
+                        >
+                          {comment.authorRole || 'Sin rol'}
+                        </button>
                         <span className="text-zinc-400 dark:text-zinc-600">·</span>
                         <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums">
                           {formatCommentTimestamp(comment.createdAtMs)}

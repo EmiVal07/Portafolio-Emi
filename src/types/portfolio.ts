@@ -189,6 +189,17 @@ export const FIELD_LIMITS = {
   },
 } as const;
 
+/** Roles a visitor picks when commenting; used to classify comments in the admin panel. */
+export const COMMENT_ROLES = [
+  'Docente',
+  'Directivo',
+  'Tutor/a o supervisor/a',
+  'Colega',
+  'Estudiante',
+  'Familia',
+  'Otro',
+] as const;
+
 export interface SiteConfig {
   brandName: string;
   heroTagline: string;

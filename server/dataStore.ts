@@ -329,8 +329,9 @@ async function validatePublicWrite(
     const content = cleanText(incoming.content, 1500);
     if (!firstName || !lastName || !content) return null;
     if (firstName.length < 2 || lastName.length < 2 || content.length < 3) return null;
-    const authorRole =
-      typeof incoming.authorRole === 'string' ? incoming.authorRole.trim().slice(0, 80) : '';
+    // The role is required: the admin panel classifies comments by it.
+    const authorRole = cleanText(incoming.authorRole, 80);
+    if (!authorRole) return null;
     return {
       projectId,
       firstName,

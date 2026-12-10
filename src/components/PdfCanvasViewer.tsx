@@ -156,7 +156,6 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [containerWidth, setContainerWidth] = useState(720);
   const [openInTabUrl, setOpenInTabUrl] = useState<string | null>(null);
-  const [viewerMode, setViewerMode] = useState<'canvas' | 'iframe'>('canvas');
 
   // Maintain a browser-openable blob URL (or static URL) for "Abrir en pestaña" and iframe viewer
   useEffect(() => {
@@ -236,10 +235,9 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
         if (!cancelled) {
           setParseError(
             err instanceof Error
-              ? 'No se pudo mostrar el PDF en el visor interactivo. Cambiando al visor nativo...'
+              ? 'No se pudo mostrar el PDF en el visor. Probá abrirlo en el navegador o descargarlo.'
               : 'No se pudo cargar el documento PDF.'
           );
-          setViewerMode('iframe');
         }
       } finally {
         if (!cancelled) {
@@ -284,7 +282,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
           <span className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
             {fileName}
           </span>
-          {numPages > 0 && viewerMode === 'canvas' && (
+          {numPages > 0 && (
             <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 shrink-0 tabular-nums">
               · {numPages} {numPages === 1 ? 'página' : 'páginas'}
             </span>
@@ -297,38 +295,8 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Viewer Mode Toggle (Canvas / Iframe Native) */}
-          <div
-            className="inline-flex items-center bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#2D2D37] rounded-lg p-0.5 text-xs font-medium"
-            role="group"
-            aria-label="Modo de visor de PDF"
-          >
-            <button
-              type="button"
-              onClick={() => setViewerMode('canvas')}
-              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                viewerMode === 'canvas'
-                  ? 'bg-orange-600 text-white font-semibold'
-                  : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white'
-              }`}
-            >
-              Visor interactivo
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewerMode('iframe')}
-              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                viewerMode === 'iframe'
-                  ? 'bg-orange-600 text-white font-semibold'
-                  : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white'
-              }`}
-            >
-              Visor nativo
-            </button>
-          </div>
-
           {/* Zoom Controls (only shown in canvas mode) */}
-          {viewerMode === 'canvas' && (
+          {(
             <div
               className="hidden sm:inline-flex items-center bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#2D2D37] rounded-lg overflow-hidden"
               aria-label="Controles de zoom del PDF"
@@ -429,15 +397,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
         ref={scrollContainerRef}
         className={`w-full overflow-auto bg-zinc-200/70 dark:bg-[#0B0B0E] p-4 sm:p-5 transition-all ${scrollHeightClass}`}
       >
-        {viewerMode === 'iframe' && openInTabUrl ? (
-          <div className="w-full h-full min-h-[520px] bg-white rounded-xl overflow-hidden border border-zinc-300 dark:border-[#2C2C36] shadow-sm flex flex-col">
-            <iframe
-              src={openInTabUrl}
-              title={fileName}
-              className="w-full flex-1 border-0 min-h-[520px]"
-            />
-          </div>
-        ) : isLoading ? (
+        {isLoading ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-zinc-500 dark:text-zinc-400">
             <Loader2 className="w-6 h-6 text-orange-500 animate-spin" />
             <p className="text-xs font-medium">Renderizando páginas del documento PDF...</p>
@@ -448,13 +408,6 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
               {effectiveError}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setViewerMode('iframe')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-orange-600 hover:bg-orange-500 rounded-lg cursor-pointer"
-              >
-                <span>Usar visor nativo</span>
-              </button>
               {openInTabUrl && (
                 <a
                   href={openInTabUrl}

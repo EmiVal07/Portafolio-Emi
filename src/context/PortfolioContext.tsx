@@ -1163,7 +1163,18 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const projects = usingSampleFallback ? SAMPLE_PROJECTS : cloudProjects;
   const attachments = usingSampleFallback ? SAMPLE_ATTACHMENTS : cloudAttachments;
   const reflections = usingSampleFallback ? SAMPLE_REFLECTIONS : cloudReflections;
-  const gallery = usingSampleFallback ? SAMPLE_GALLERY : cloudGallery;
+  const rawGallery = usingSampleFallback ? SAMPLE_GALLERY : cloudGallery;
+  // An image linked to a work always belongs to that work's subject, even if
+  // its own subjectId was saved with another subject.
+  const gallery = useMemo(() => {
+    const subjectByProject = new Map(projects.map((p) => [p.id, p.subjectId]));
+    return rawGallery.map((img) => {
+      const projectSubjectId = img.projectId ? subjectByProject.get(img.projectId) : undefined;
+      return projectSubjectId && projectSubjectId !== img.subjectId
+        ? { ...img, subjectId: projectSubjectId }
+        : img;
+    });
+  }, [rawGallery, projects]);
   const milestones = usingSampleFallback ? SAMPLE_MILESTONES : cloudMilestones;
 
   const requireAdmin = useCallback(() => {
@@ -2345,6 +2356,9 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       if (firstName.length < FIELD_LIMITS.comment.firstNameMin) {
         throw new Error('Ingresa tu nombre (al menos 2 caracteres).');
+      }
+      if (!authorRole) {
+        throw new Error('Elegí tu rol para publicar el comentario.');
       }
       if (lastName.length < FIELD_LIMITS.comment.lastNameMin) {
         throw new Error('Ingresa tu apellido (al menos 2 caracteres).');

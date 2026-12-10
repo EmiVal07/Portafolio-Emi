@@ -995,13 +995,17 @@ const FALLBACK_GEMINI_MODEL = 'gemini-3.8-flash';
 
 function isRetryableGeminiError(error: unknown): boolean {
   const msg = error instanceof Error ? error.message : String(error || '');
-  return isTimeoutError(error) || /503|UNAVAILABLE|high demand|overloaded|429|RESOURCE_EXHAUSTED/i.test(msg);
+  return isTimeoutError(error) || /503|504|UNAVAILABLE|high demand|overloaded|429|RESOURCE_EXHAUSTED/i.test(msg);
 }
 
 function isTimeoutError(error: unknown): boolean {
   const name = error instanceof Error ? error.name : '';
   const msg = error instanceof Error ? error.message : String(error || '');
-  return name === 'AbortError' || name === 'TimeoutError' || /aborted|timed? ?out|timeout/i.test(msg);
+  return (
+    name === 'AbortError' ||
+    name === 'TimeoutError' ||
+    /aborted|timed? ?out|timeout|DEADLINE_EXCEEDED|deadline expired/i.test(msg)
+  );
 }
 
 function formatGeminiError(error: unknown): { status: number; message: string } {

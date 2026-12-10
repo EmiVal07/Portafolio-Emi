@@ -991,13 +991,13 @@ async function selectBestRealisticCatalogPhoto(params: {
  * The last one is a light model that is usually less busy.
  */
 const DOCUMENT_ANALYSIS_BUDGET_MS = 25_000;
+// Gemini rejects deadlines shorter than 10 s, so only two attempts fit in the budget.
 const DOCUMENT_ANALYSIS_ATTEMPTS: Array<{ model: string; maxMs: number; thinking: boolean }> = [
-  { model: FREE_GEMINI_MODEL, maxMs: 8_000, thinking: true },
-  { model: 'gemini-3.8-flash', maxMs: 8_000, thinking: false },
+  { model: FREE_GEMINI_MODEL, maxMs: 10_000, thinking: true },
   { model: 'gemini-2.5-flash-lite', maxMs: 25_000, thinking: false },
 ];
-/** Below this many milliseconds left there is no point in trying another model. */
-const DOCUMENT_ANALYSIS_MIN_ATTEMPT_MS = 4_000;
+/** Gemini minimum deadline: with less time left, no other model is tried. */
+const DOCUMENT_ANALYSIS_MIN_ATTEMPT_MS = 10_000;
 
 function isRetryableGeminiError(error: unknown): boolean {
   const msg = error instanceof Error ? error.message : String(error || '');

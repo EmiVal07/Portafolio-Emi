@@ -30,7 +30,6 @@ import {
   computeScheduleCourseOverview,
   SubjectCoursePhase,
 } from '../lib/scheduleStatus';
-import { QuotaRecoveryNotice } from './QuotaRecoveryNotice';
 
 interface PublicHomeViewProps {
   onSelectTab: (tab: PublicTab) => void;
@@ -218,8 +217,6 @@ export const PublicHomeView: React.FC<PublicHomeViewProps> = ({
 
   return (
     <div className="space-y-14">
-      <QuotaRecoveryNotice />
-
       {/* Editorial 2-Column Hero Split — Photo ALWAYS on the right on every device */}
       <section className="grid grid-cols-12 gap-2.5 sm:gap-5 lg:gap-8 items-start sm:items-stretch">
         <div className="col-span-7 flex flex-col justify-between bg-white dark:bg-[#141418] border border-zinc-200 dark:border-[#27272F] rounded-xl sm:rounded-2xl p-3 sm:p-6 lg:p-10 min-w-0">

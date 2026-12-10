@@ -22,7 +22,6 @@ import {
   SubjectCoursePhase,
 } from '../lib/scheduleStatus';
 import { formatShortDate } from '../lib/dateUtils';
-import { QuotaRecoveryNotice } from './QuotaRecoveryNotice';
 
 interface PublicSubjectsViewProps {
   onSelectSubject: (subject: Subject) => void;
@@ -381,7 +380,6 @@ export const PublicSubjectsView: React.FC<PublicSubjectsViewProps> = ({
 
   return (
     <div className="space-y-8">
-      <QuotaRecoveryNotice />
       <header className="pb-6 border-b border-zinc-200 dark:border-[#27272F] flex flex-col lg:flex-row lg:items-end justify-between gap-5">
         <div>
           <p className="text-xs font-semibold text-orange-600 dark:text-orange-400">

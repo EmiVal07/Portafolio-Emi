@@ -33,6 +33,7 @@ import {
   OperationType,
 } from '../lib/firebase';
 import { getCachedDocumentBlob, setCachedDocumentBlob } from '../lib/blobCache';
+import { fetchPublicSnapshot, requestPublicSnapshotRefresh } from '../lib/publicSnapshot';
 import {
   CLOUD_CACHE_TTL_MS,
   getPortfolioMirrorMeta,
@@ -373,6 +374,9 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     pendingMirrorBroadcastRef.current = true;
     setLastSyncedAt(Date.now());
     setIsShowingCachedData(false);
+    // Admin edits: refresh the shared copy public visitors read.
+    // No-op for visitors (not signed in) and rejected by the server for non-admins.
+    requestPublicSnapshotRefresh();
   }, []);
 
   const handleMutationError = useCallback(
@@ -557,12 +561,24 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       let anyQuotaError = false;
       let anyServerSuccess = false;
 
+      // Public visitors read one shared, CDN-cached snapshot instead of
+      // querying Firestore directly (saves the free daily read quota).
+      // The admin always reads Firestore live. If the snapshot is not
+      // available, fall back to the Firestore queries below.
+      const publicSnapshot = isAdmin ? null : await fetchPublicSnapshot();
+
       const fetchListWithCacheFallback = async <T,>(
         q: ReturnType<typeof query>,
         mapper: (id: string, data: Record<string, unknown>) => T,
         pathLabel: string,
         optionalCollection = false
       ): Promise<T[] | null> => {
+        const snapshotDocs = publicSnapshot?.collections[pathLabel];
+        if (snapshotDocs) {
+          anyServerSuccess = true;
+          tickProgress();
+          return snapshotDocs.map((d) => mapper(d.id, d.data));
+        }
         try {
           const snap = await getDocs(q);
           anyServerSuccess = true;
@@ -603,6 +619,13 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         found: boolean;
         site: SiteConfig | null;
       } | null> => {
+        if (publicSnapshot) {
+          anyServerSuccess = true;
+          tickProgress();
+          return publicSnapshot.site
+            ? { found: true, site: mapSiteData(publicSnapshot.site) }
+            : { found: false, site: null };
+        }
         const siteRef = doc(db, 'portfolio', 'site');
         try {
           const snap = await getDoc(siteRef);

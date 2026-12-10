@@ -1,5 +1,6 @@
 import { auth } from './firebase';
 import { fileToBase64 } from './fileUtils';
+import { extractPdfText } from './pdfText';
 import { normalizeAiPhotoToCoverDataUrl } from './projectGuidance';
 import { toImageDataUrl } from './fileUtils';
 
@@ -161,6 +162,8 @@ export async function analyzeUploadedProjectDocument(params: {
 }): Promise<DocumentAnalysisResult> {
   const authHeader = await getAdminAuthHeader();
   const fileBase64 = await fileToBase64(params.file);
+  const isPdf = params.file.type === 'application/pdf' || params.file.name.toLowerCase().endsWith('.pdf');
+  const documentText = isPdf ? await extractPdfText(params.file) : '';
 
   const response = await fetch('/api/projects/analyze-document', {
     method: 'POST',
@@ -172,6 +175,7 @@ export async function analyzeUploadedProjectDocument(params: {
       fileName: params.file.name,
       mimeType: params.file.type || '',
       fileBase64,
+      documentText,
       subjectName: params.subjectName || '',
       category: params.category || '',
       currentTitle: params.currentTitle || '',
@@ -183,6 +187,9 @@ export async function analyzeUploadedProjectDocument(params: {
   };
 
   if (!response.ok) {
+    if (!data.error && (response.status === 502 || response.status === 504)) {
+      throw new Error('La IA tardó demasiado en leer el documento. Probá de nuevo con "Volver a analizar documento" o completá la descripción a mano.');
+    }
     throw new Error(data.error || 'No se pudo analizar el documento automáticamente.');
   }
 

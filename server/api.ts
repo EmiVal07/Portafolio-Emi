@@ -984,6 +984,15 @@ async function selectBestRealisticCatalogPhoto(params: {
   return candidates[hash % candidates.length];
 }
 
+/** Time limit for the document analysis call, below the 30 s Netlify Function limit. */
+const DOCUMENT_ANALYSIS_TIMEOUT_MS = 24_000;
+
+function isTimeoutError(error: unknown): boolean {
+  const name = error instanceof Error ? error.name : '';
+  const msg = error instanceof Error ? error.message : String(error || '');
+  return name === 'AbortError' || name === 'TimeoutError' || /aborted|timed? ?out|timeout/i.test(msg);
+}
+
 function formatGeminiError(error: unknown): { status: number; message: string } {
   const msg = error instanceof Error ? error.message : String(error || '');
   if (msg.includes('API_KEY_INVALID') || msg.includes('PERMISSION_DENIED') || msg.includes('403')) {
@@ -1029,6 +1038,8 @@ export function createApiApp(): express.Express {
       const fileName = clampText(req.body?.fileName, 200);
       const mimeType = clampText(req.body?.mimeType, 140).toLowerCase();
       const fileBase64 = typeof req.body?.fileBase64 === 'string' ? req.body.fileBase64.trim() : '';
+      // PDF text read in the browser; much faster for Gemini than the whole PDF.
+      const documentText = clampText(req.body?.documentText, 28_000);
       const subjectName = clampText(req.body?.subjectName, 160);
       const category = clampText(req.body?.category, 60);
       const currentTitle = clampText(req.body?.currentTitle, 180);
@@ -1079,7 +1090,9 @@ export function createApiApp(): express.Express {
             >;
           };
 
-      if (isPdf) {
+      if (isPdf && documentText.length >= 200) {
+        contents = `${instructionPrompt}\n\nTexto extraído del documento PDF:\n"""\n${documentText}\n"""`;
+      } else if (isPdf) {
         contents = {
           parts: [
             {
@@ -1124,6 +1137,8 @@ export function createApiApp(): express.Express {
         model: FREE_GEMINI_MODEL,
         contents,
         config: {
+          // Netlify stops the function at 30 s: answer before that with a clear message.
+          httpOptions: { timeout: DOCUMENT_ANALYSIS_TIMEOUT_MS },
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           responseMimeType: 'application/json',
           responseSchema: {
@@ -1161,6 +1176,12 @@ export function createApiApp(): express.Express {
         visualConcept: clampText(parsed.visualConcept, 400),
       });
     } catch (error) {
+      if (isTimeoutError(error)) {
+        res.status(504).json({
+          error: 'La IA tardó demasiado en leer el documento. Probá de nuevo con "Volver a analizar documento" o completá la descripción a mano.',
+        });
+        return;
+      }
       const err = formatGeminiError(error);
       res.status(err.status).json({ error: err.message });
     }

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Database, DownloadCloud, RefreshCw, Upload } from 'lucide-react';
+import { Database, DownloadCloud, FileUp, RefreshCw, Upload } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { auth } from '../../lib/firebase';
 import {
   fetchDatabaseStats,
   importBackupToNetlify,
   migrateFromFirestore,
+  restoreFilesToNetlify,
 } from '../../lib/migration';
 
 const LABELS: Record<string, string> = {
@@ -32,6 +33,7 @@ const LABELS: Record<string, string> = {
 export const DatabaseMigrationPanel: React.FC<{ className?: string }> = ({ className = '' }) => {
   const { refreshFromCloud, pushToast } = usePortfolio();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const filesInputRef = useRef<HTMLInputElement | null>(null);
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -63,6 +65,30 @@ export const DatabaseMigrationPanel: React.FC<{ className?: string }> = ({ class
     } catch (error) {
       pushToast({
         title: 'No se pudo cargar el respaldo',
+        description: error instanceof Error ? error.message : String(error),
+        tone: 'error',
+      });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleRestoreFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    setBusy(`Subiendo ${files.length} archivo(s) a Netlify…`);
+    try {
+      const result = await restoreFilesToNetlify(files);
+      await finish(
+        `${result.restored.length} archivo(s) restaurado(s)`,
+        result.unmatched.length
+          ? `Sin coincidencia por nombre: ${result.unmatched.join(', ')}`
+          : 'Todos los archivos quedaron guardados en Netlify.'
+      );
+    } catch (error) {
+      pushToast({
+        title: 'No se pudieron restaurar los archivos',
         description: error instanceof Error ? error.message : String(error),
         tone: 'error',
       });
@@ -136,6 +162,23 @@ export const DatabaseMigrationPanel: React.FC<{ className?: string }> = ({ class
           >
             <Upload className="w-3.5 h-3.5" />
             <span>Cargar respaldo (.json)</span>
+          </button>
+          <input
+            ref={filesInputRef}
+            type="file"
+            multiple
+            accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx"
+            onChange={handleRestoreFiles}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={Boolean(busy)}
+            onClick={() => filesInputRef.current?.click()}
+            className={`${buttonClass} bg-zinc-100 dark:bg-[#1D1D24] hover:bg-zinc-200 dark:hover:bg-[#272731] border border-zinc-200 dark:border-[#2F2F3B] text-zinc-800 dark:text-zinc-100`}
+          >
+            <FileUp className="w-3.5 h-3.5 text-orange-500" />
+            <span>Restaurar archivos</span>
           </button>
           <button
             type="button"

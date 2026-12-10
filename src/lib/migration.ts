@@ -109,3 +109,53 @@ export async function fetchDatabaseStats(authHeader: string): Promise<Record<str
   const body = (await response.json()) as { counts?: Record<string, number> };
   return body.counts || {};
 }
+
+const FILE_PARENTS = ['attachments', 'subjectRoadmaps', 'scheduleDocuments'] as const;
+
+export interface RestoreFilesResult {
+  restored: string[];
+  unmatched: string[];
+}
+
+/**
+ * Re-uploads the content of files whose data was not in the backup, matching
+ * each chosen file to its record by file name. Records keep their ids, so
+ * links from works, subjects and the schedule keep working.
+ */
+export async function restoreFilesToNetlify(files: File[]): Promise<RestoreFilesResult> {
+  const { getDocs, collection, db, updateDoc, doc } = await import('./db');
+  const { fileToBase64, splitBase64IntoChunks } = await import('./fileUtils');
+
+  const byName = new Map<string, { parent: string; id: string; published: boolean }>();
+  for (const parent of FILE_PARENTS) {
+    const snap = await getDocs(collection(db, parent));
+    for (const d of snap.docs) {
+      const data = d.data();
+      const name = String(data.fileName || '').trim().toLowerCase();
+      if (name) byName.set(name, { parent, id: d.id, published: data.published === true });
+    }
+  }
+
+  const restored: string[] = [];
+  const unmatched: string[] = [];
+  for (const file of files) {
+    const target = byName.get(file.name.trim().toLowerCase());
+    if (!target) {
+      unmatched.push(file.name);
+      continue;
+    }
+    const chunks = splitBase64IntoChunks(await fileToBase64(file));
+    await writeRawDocs(
+      chunks.map((data, index) => ({
+        path: `${target.parent}/${target.id}/chunks/chunk_${String(index).padStart(2, '0')}`,
+        data: { index, data, published: target.published, createdAt: { __serverTimestamp: true } },
+      }))
+    );
+    await updateDoc(doc(db, target.parent, target.id), {
+      sizeBytes: file.size,
+      chunkCount: chunks.length,
+    });
+    restored.push(file.name);
+  }
+  return { restored, unmatched };
+}

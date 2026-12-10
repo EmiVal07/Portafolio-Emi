@@ -439,7 +439,7 @@ export function registerDataStoreRoutes(app: Express, requireAdminAuth: Middlewa
       res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
       res.setHeader(
         'Netlify-CDN-Cache-Control',
-        'public, durable, s-maxage=86400, stale-while-revalidate=604800'
+        'public, durable, s-maxage=60, stale-while-revalidate=86400'
       );
       res.setHeader('Netlify-Cache-Tag', PUBLIC_SNAPSHOT_CACHE_TAG);
       res.removeHeader('Pragma');
